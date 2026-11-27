@@ -1,0 +1,4 @@
+.workbuddy/
+.wbapp_*.genie
+__pycache__/
+*.pyc

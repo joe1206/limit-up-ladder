@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""把指定交易日的涨停天梯归档写入项目 data.js。
+
+用法：
+    python3 update_archive.py 2026-11-28
+    python3 update_archive.py          # 默认今天
+
+数据源：
+    东方财富涨停池：连板梯队与完整名单
+    同花顺涨停池：当前炒作概念、板型、首封时间、N天M板
+    打板客复盘宝：涨跌分布与逐档晋级率
+    腾讯行情历史日K：指数点位、涨跌幅与迷你走势
+"""
+
+import collections
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_FILE = os.path.join(BASE_DIR, "data.js")
+UA = {"User-Agent": "Mozilla/5.0"}
+
+EASTMONEY = (
+    "https://push2ex.eastmoney.com/getTopicZTPool"
+    "?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt"
+    "&Pageindex=0&pagesize=1000&sort=fbt%3Aasc&date={date}"
+)
+THS_FIELDS = "199112,10,9001,330323,330324,330325,9002,330329,133971,133970,1968584,3475914,9003,9004"
+THS = (
+    "https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool"
+    "?page={page}&limit=100&field=" + THS_FIELDS +
+    "&filter=HS,GEM2STAR&order_field=330324&order_type=0&date={date}"
+)
+DABANKE = "https://www.dabanke.com/fpb.html?date={date}"
+TENCENT_KLINE = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={code},day,2026-10-15,{date},60,qfq"
+
+INDEX_NAMES = {
+    "sh000001": "上证指数",
+    "sz399001": "深证成指",
+    "sh000688": "科创50",
+    "sz399006": "创业板指",
+    "sh000300": "沪深300",
+}
+
+XUANXUE = {
+    "2026-11-20": {"东方海洋": "玄学概念·东方字辈", "大东方": "玄学概念·东方字辈"},
+    "2026-11-23": {"东方海洋": "玄学概念·东方字辈", "大东方": "玄学概念·东方字辈"},
+    "2026-11-24": {"九阳股份": "玄学概念·羊字辈", "东方海洋": "玄学概念·羊字辈", "光洋股份": "玄学概念·羊字辈",
+                   "海洋王": "玄学概念·羊字辈", "阳光照明": "玄学概念·羊字辈", "泉阳泉": "玄学概念·羊字辈"},
+    "2026-11-25": {"福瑞达": "玄学概念·美好寓意", "桂发祥": "玄学概念·美好寓意", "万事利": "玄学概念·美好寓意",
+                   "合富中国": "玄学概念·美好寓意", "人民同泰": "玄学概念·美好寓意",
+                   "九阳股份": "玄学概念·羊字辈", "东方海洋": "玄学概念·羊字辈"},
+    "2026-11-26": {"金牛化工": "玄学概念·金字辈", "金三江": "玄学概念·金字辈", "金正大": "玄学概念·金字辈",
+                   "金健米业": "玄学概念·金字辈", "金螳螂": "玄学概念·金字辈", "金麒麟": "玄学概念·金字辈",
+                   "金辰股份": "玄学概念·金字辈"},
+}
+
+CAPTIONS = {6: "最高标", 5: "空间板", 4: "中位梯队", 3: "晋级观察", 2: "低位梯队", 1: "首板池"}
+
+
+def get_text(url):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return resp.read().decode("utf-8", "replace")
+
+
+def get_json(url):
+    return json.loads(get_text(url))
+
+
+def load_history():
+    script = (
+        "global.window={};require(" + json.dumps(DATA_FILE) + ");"
+        "process.stdout.write(JSON.stringify(global.window.LADDER_HISTORY));"
+    )
+    raw = subprocess.check_output(["node", "-e", script]).decode("utf-8")
+    return json.loads(raw)
+
+
+def eastmoney_pool(compact):
+    data = get_json(EASTMONEY.format(date=compact)).get("data") or {}
+    return data.get("pool") or []
+
+
+def ths_pool(compact):
+    out = {}
+    for page in range(1, 8):
+        data = get_json(THS.format(date=compact, page=page)).get("data") or {}
+        info = data.get("info") or []
+        if not info:
+            break
+        for item in info:
+            if item and item.get("code"):
+                out[item["code"]] = item
+        if len(info) < 100:
+            break
+    return out
+
+
+def dabanke_data(day):
+    html = get_text(DABANKE.format(date=day))
+    pairs = re.findall(r'class="short-pool-bar-label">([^<]+)</span>\s*<strong>([\d,]+)</strong>', html)
+    bars = []
+    for label, value in pairs[:11]:
+        tone = "flat" if label == "平盘" else ("limitUp" if label == "涨停" else ("limitDown" if label == "跌停" else ("down" if "-" in label or "＜" in label else "up")))
+        bars.append({"label": label, "value": int(value.replace(",", "")), "tone": tone})
+    promos = re.findall(
+        r'aria-label="([1-9]进[1-9])"[^>]*>.*?<small title="晋级 / 有效样本">([^<]+)</small><small>([\d.]+)%</small>',
+        html, re.S
+    )
+    promotion = [{"label": a, "sample": b, "rate": c + "%"} for a, b, c in promos]
+    promotion.sort(key=lambda x: int(x["label"][0]))
+    seal = re.search(r"封板率[^0-9]{0,80}([\d.]+)%", html)
+    turnover_match = re.search(r"沪深北成交额</dt><dd>([^<]+)</dd><small>([^<]+)</small>", html)
+    turnover = turnover_match.group(1).strip() if turnover_match else "—"
+    delta = turnover_match.group(2).strip() if turnover_match else "—"
+    return bars, promotion, (seal.group(1) + "%") if seal else "—", turnover, delta
+
+
+def tencent_indices(day):
+    indices = []
+    tz = datetime.timezone(datetime.timedelta(hours=8))
+    del tz
+    for code, name in INDEX_NAMES.items():
+        data = get_json(TENCENT_KLINE.format(code=code, date=day)).get("data") or {}
+        rows = (data.get(code) or {}).get("day") or []
+        idx = next((i for i, row in enumerate(rows) if row[0] == day), None)
+        if idx is None:
+            continue
+        close = float(rows[idx][2])
+        prev = float(rows[idx - 1][2]) if idx > 0 else close
+        change = (close - prev) / prev * 100 if prev else 0
+        subset = rows[max(0, idx - 19):idx + 1]
+        closes = [float(row[2]) for row in subset]
+        lo, hi = min(closes), max(closes)
+        span = hi - lo or 1
+        spark = " ".join(
+            "%.1f,%.1f" % (i / (len(closes) - 1) * 100, 28 - (v - lo) / span * 24)
+            for i, v in enumerate(closes)
+        )
+        indices.append({
+            "name": name, "value": "%.2f" % close,
+            "change": "%+.2f%%" % change,
+            "tone": "up" if change >= 0 else "down",
+            "spark": spark
+        })
+    return indices
+
+
+def build_day(day, old_history):
+    compact = day.replace("-", "")
+    em = eastmoney_pool(compact)
+    ths = ths_pool(compact)
+    bars, promotion, seal_rate, turnover, turnover_delta = dabanke_data(day)
+    indices = tencent_indices(day)
+
+    groups = collections.defaultdict(list)
+    for item in em:
+        groups[item.get("lbc") or 1].append(item)
+
+    tiers = []
+    for level in sorted(groups.keys(), reverse=True):
+        stocks = []
+        for item in sorted(groups[level], key=lambda x: x.get("fbt", 0)):
+            info = ths.get(item.get("c"), {}) or {}
+            stamp = info.get("first_limit_up_time")
+            limit_time = ""
+            if stamp:
+                limit_time = datetime.datetime.fromtimestamp(
+                    int(stamp), datetime.timezone(datetime.timedelta(hours=8))
+                ).strftime("%H:%M:%S")
+            name = item.get("n", "")
+            theme = info.get("reason_type") or (item.get("hybk") or "未标注")
+            theme = XUANXUE.get(day, {}).get(name, theme)
+            stocks.append({
+                "name": name,
+                "code": item.get("c", ""),
+                "tag": ("%d连板" % level) if level > 1 else "首板",
+                "theme": theme,
+                "note": info.get("high_days") or "首板",
+                "boardType": info.get("limit_up_type") or "换手板",
+                "limitTime": limit_time
+            })
+        tiers.append({
+            "level": level,
+            "label": ("%d 连板" % level) if level > 1 else "首板",
+            "caption": CAPTIONS.get(level, "连板梯队"),
+            "stocks": stocks
+        })
+
+    up = sum(b["value"] for b in bars if b["tone"] in ("limitUp", "up"))
+    down = sum(b["value"] for b in bars if b["tone"] in ("limitDown", "down"))
+    total = up + down + sum(b["value"] for b in bars if b["tone"] == "flat")
+    limit_down = next((b["value"] for b in bars if b["label"] == "跌停"), 0)
+    connected = sum(len(t["stocks"]) for t in tiers if t["level"] > 1)
+
+    sources = [
+        {"label": "腾讯新闻 · 每日涨跌停股分析 / 焦点复盘 / 连板股分析", "url": "https://news.qq.com/"},
+        {"label": "腾讯行情 · 指数历史日K", "url": "https://web.ifzq.gtimg.cn/"},
+        {"label": "打板客 · 复盘宝全市场涨跌分布", "url": "https://www.dabanke.com/fpb.html"},
+        {"label": "东方财富 · 涨停池（连板数与完整名单）", "url": "https://push2ex.eastmoney.com/getTopicZTPool"},
+        {"label": "同花顺涨停池 · 当前炒作概念与N天M板", "url": "https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool"}
+    ]
+    if old_history:
+        sources = old_history[0].get("sources", sources)
+
+    return {
+        "meta": {
+            "date": day, "title": "涨停梯队",
+            "weekday": "周" + "一二三四五六日"[datetime.date.fromisoformat(day).weekday()],
+            "sourceLabel": "腾讯新闻 · 财联社", "reference": "短线资讯 · 涨停梯队"
+        },
+        "stats": [
+            {"key": "limitUp", "label": "涨停家数", "value": str(len(em)), "unit": "只", "tone": "up"},
+            {"key": "limitDown", "label": "跌停家数", "value": str(limit_down), "unit": "只", "tone": "down"},
+            {"key": "connected", "label": "连板股", "value": str(connected), "unit": "只", "tone": "neutral"},
+            {"key": "sealRate", "label": "封板率", "value": seal_rate.replace("%", ""), "unit": "%", "tone": "neutral"}
+        ],
+        "market": {
+            "turnover": turnover, "turnoverDelta": turnover_delta,
+            "upRatio": ("约%d%%" % round(up / total * 100)) if total else "—",
+            "indices": indices,
+            "breadth": {"bars": bars, "up": up, "down": down}
+        },
+        "promotion": promotion,
+        "tiers": tiers,
+        "sources": sources
+    }
+
+
+HEADER = """/* 涨停天梯数据：由 update_archive.py 生成，所有归档均保存在本项目中。 */
+function idx(name, value, change, tone, spark) {
+  return { name: name, value: value, change: change, tone: tone, spark: spark };
+}
+function st(name, code, tag, theme, note, boardType, limitTime) {
+  return { name: name, code: code, tag: tag, theme: theme, note: note, boardType: boardType, limitTime: limitTime };
+}
+function tier(level, label, caption, stocks) {
+  return { level: level, label: label, caption: caption, stocks: stocks };
+}
+
+"""
+
+
+def js(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+
+def write_data(history):
+    parts = [HEADER, "var COMMON_SOURCES = " + js(history[0].get("sources", [])) + ";\n\n", "var HISTORY = [\n"]
+    for i, day in enumerate(history):
+        parts.append("  {\n")
+        parts.append("    meta: " + js(day["meta"]) + ",\n")
+        parts.append("    stats: " + js(day["stats"]) + ",\n")
+        parts.append("    market: " + js(day["market"]) + ",\n")
+        parts.append("    promotion: " + js(day.get("promotion", [])) + ",\n")
+        parts.append("    tiers: [\n")
+        for j, tier_item in enumerate(day["tiers"]):
+            parts.append("      tier(%s, %s, %s, [\n" % (
+                js(tier_item["level"]), js(tier_item["label"]), js(tier_item["caption"])
+            ))
+            for k, stock in enumerate(tier_item["stocks"]):
+                comma = "," if k < len(tier_item["stocks"]) - 1 else ""
+                parts.append("        st(%s, %s, %s, %s, %s, %s, %s)%s\n" % (
+                    js(stock.get("name", "")), js(stock.get("code", "")), js(stock.get("tag", "")),
+                    js(stock.get("theme", "")), js(stock.get("note", "")),
+                    js(stock.get("boardType", "换手板")), js(stock.get("limitTime", "")), comma
+                ))
+            parts.append("      ])" + ("," if j < len(day["tiers"]) - 1 else "") + "\n")
+        parts.append("    ],\n")
+        parts.append("    sources: COMMON_SOURCES\n")
+        parts.append("  }" + ("," if i < len(history) - 1 else "") + "\n")
+    parts.append("];\n\nwindow.LADDER_HISTORY = HISTORY;\nwindow.LADDER_DATA = HISTORY[HISTORY.length - 1];\n")
+    with open(DATA_FILE, "wb") as fh:
+        fh.write(b"\xef\xbb\xbf" + "".join(parts).encode("utf-8"))
+
+
+def main():
+    day = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().isoformat()
+    datetime.date.fromisoformat(day)
+    history = load_history()
+    new_day = build_day(day, history)
+    history = [h for h in history if h["meta"]["date"] != day]
+    history.append(new_day)
+    history.sort(key=lambda h: h["meta"]["date"])
+    write_data(history)
+    print("已归档 %s：%d 只，%d 个梯队，写入 %s" % (
+        day,
+        sum(len(t["stocks"]) for t in new_day["tiers"]),
+        len(new_day["tiers"]),
+        DATA_FILE
+    ))
+
+
+if __name__ == "__main__":
+    main()
