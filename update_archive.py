@@ -62,6 +62,20 @@ XUANXUE = {
 }
 
 CAPTIONS = {6: "最高标", 5: "空间板", 4: "中位梯队", 3: "晋级观察", 2: "低位梯队", 1: "首板池"}
+GENERIC_TAGS = {"回购", "股权激励", "战略合作", "新签订单增长", "并购重组", "增持", "业绩增长", "获批", "中标", "其他", "未标注"}
+
+
+def primary_theme(theme):
+    """从同花顺多概念串中提取最可能是涨停主因的概念。"""
+    if not theme:
+        return "未标注"
+    if str(theme).startswith("玄学概念·"):
+        return str(theme)
+    parts = [part.strip() for part in str(theme).split("+") if part.strip()]
+    for part in parts:
+        if part not in GENERIC_TAGS:
+            return part
+    return parts[0] if parts else "未标注"
 
 
 def get_text(url):
@@ -183,6 +197,7 @@ def build_day(day, old_history):
                 "code": item.get("c", ""),
                 "tag": ("%d连板" % level) if level > 1 else "首板",
                 "theme": theme,
+                "primaryTheme": primary_theme(theme),
                 "note": info.get("high_days") or "首板",
                 "boardType": info.get("limit_up_type") or "换手板",
                 "limitTime": limit_time
@@ -238,8 +253,8 @@ HEADER = """/* 涨停天梯数据：由 update_archive.py 生成，所有归档�
 function idx(name, value, change, tone, spark) {
   return { name: name, value: value, change: change, tone: tone, spark: spark };
 }
-function st(name, code, tag, theme, note, boardType, limitTime) {
-  return { name: name, code: code, tag: tag, theme: theme, note: note, boardType: boardType, limitTime: limitTime };
+function st(name, code, tag, theme, note, boardType, limitTime, primaryTheme) {
+  return { name: name, code: code, tag: tag, theme: theme, note: note, boardType: boardType, limitTime: limitTime, primaryTheme: primaryTheme };
 }
 function tier(level, label, caption, stocks) {
   return { level: level, label: label, caption: caption, stocks: stocks };
@@ -267,10 +282,11 @@ def write_data(history):
             ))
             for k, stock in enumerate(tier_item["stocks"]):
                 comma = "," if k < len(tier_item["stocks"]) - 1 else ""
-                parts.append("        st(%s, %s, %s, %s, %s, %s, %s)%s\n" % (
+                parts.append("        st(%s, %s, %s, %s, %s, %s, %s, %s)%s\n" % (
                     js(stock.get("name", "")), js(stock.get("code", "")), js(stock.get("tag", "")),
                     js(stock.get("theme", "")), js(stock.get("note", "")),
-                    js(stock.get("boardType", "换手板")), js(stock.get("limitTime", "")), comma
+                    js(stock.get("boardType", "换手板")), js(stock.get("limitTime", "")),
+                    js(stock.get("primaryTheme", "未标注")), comma
                 ))
             parts.append("      ])" + ("," if j < len(day["tiers"]) - 1 else "") + "\n")
         parts.append("    ],\n")

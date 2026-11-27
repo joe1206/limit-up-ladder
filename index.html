@@ -525,6 +525,7 @@
     .concept-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .concept-name { font-size: 15px; font-weight: 800; line-height: 1.4; }
     .concept-count { margin-top: 3px; font-size: 11px; color: var(--ink-soft); }
+    .concept-note { margin-top: 7px; font-size: 11px; color: var(--ink-soft); line-height: 1.5; }
 
     .chain-badge {
       flex: none;
@@ -993,15 +994,45 @@
       }
 
       function renderTheme() {
+        var GROUP_RULES = [
+          { name: "玄学概念", note: "跨行业名字玄学炒作，重点看梯队是否延续", words: ["玄学概念", "祈福"] },
+          { name: "医药医疗", note: "流感、创新药与医药商业方向轮动", words: ["抗流感", "流感", "创新药", "血竭", "医药", "医疗", "疫苗", "生物制品", "中药", "化学制药", "原料药", "CDMO", "细胞与基因治疗"] },
+          { name: "半导体产业链", note: "AI硬件需求持续，芯片与PCB方向扩散", words: ["半导体", "芯片", "存储", "先进封装", "光刻胶", "光刻机", "PCB", "HDI", "先进光源", "CPO", "光模块", "电子元件", "HBM", "电子化学品"] },
+          { name: "机器人", note: "马斯克Optimus预期催化，机器人产业链反复活跃", words: ["机器人", "人形机器人", "减速器", "柔性自动化", "物理AI", "伺服"] },
+          { name: "国产算力", note: "算力租赁、数据中心与华为昇腾方向", words: ["算力", "数据中心", "东数西算", "华为昇腾", "华为算力", "智算"] },
+          { name: "AI应用", note: "AIGC商业化验证落地，短剧传媒与AI眼镜方向活跃", words: ["AI应用", "AIGC", "短剧", "传媒", "游戏", "漫剧", "词元", "出版", "AI眼镜"] },
+          { name: "大消费", note: "食品饮料、零售电商与美好寓意方向", words: ["零售", "食品", "饮料", "白酒", "免税", "百货", "商贸", "美好寓意", "预制菜", "休闲食品"] },
+          { name: "大农业", note: "生猪价格与水产养殖方向异动", words: ["农牧饲渔", "养殖", "生猪", "猪肉", "水产", "农业", "种业", "饲料", "海参"] },
+          { name: "化工", note: "甲醇尿素等基础化工品价格齐升", words: ["化工", "甲醇", "尿素", "化学原料", "化肥", "染料", "氯化", "钛白粉"] },
+          { name: "能源", note: "天然气与油气链的方向轮动", words: ["天然气", "石油", "油气", "能源"] },
+          { name: "军工", note: "航空军工方向的事件驱动", words: ["军工", "航空"] },
+          { name: "汽车链", note: "汽车零部件与内饰方向", words: ["汽车内饰", "汽车零部件", "汽车"] },
+          { name: "地产基建", note: "地产与基建链的低位轮动", words: ["房地产", "建筑", "基建", "装饰"] },
+          { name: "摘帽重组", note: "摘帽、重组与股权变更类事件驱动", words: ["摘帽", "撤销风险警示", "重组", "资产重组", "股权转让"] }
+        ];
+
+        function groupOf(theme) {
+          for (var i = 0; i < GROUP_RULES.length; i++) {
+            var rule = GROUP_RULES[i];
+            for (var j = 0; j < rule.words.length; j++) {
+              if (theme.indexOf(rule.words[j]) !== -1) return rule;
+            }
+          }
+          return { name: "其他概念", note: "尚未归入主线题材的个股", words: [] };
+        }
+
         var map = {};
         data.tiers.forEach(function (tierItem) {
           tierItem.stocks.forEach(function (stock) {
-            String(stock.theme || "未标注").split("+").forEach(function (part) {
-              var name = part.trim();
-              if (!name) return;
-              if (!map[name]) map[name] = { name: name, levels: {}, stocks: [] };
-              map[name].levels[tierItem.level] = (map[name].levels[tierItem.level] || 0) + 1;
-              map[name].stocks.push({ name: stock.name, level: tierItem.level });
+            var concept = String(stock.primaryTheme || stock.theme || "未标注");
+            if (!map[concept]) map[concept] = { name: concept, levels: {}, stocks: [] };
+            map[concept].levels[tierItem.level] = (map[concept].levels[tierItem.level] || 0) + 1;
+            map[concept].stocks.push({
+              name: stock.name,
+              code: stock.code,
+              level: tierItem.level,
+              reason: stock.theme || "",
+              time: stock.limitTime || ""
             });
           });
         });
@@ -1012,61 +1043,79 @@
           }, 0);
         }
 
-        function chainStatus(levels) {
-          var has1 = Boolean(levels[1]);
-          var has2 = Boolean(levels[2]);
-          var has3 = Boolean(levels[3]);
-          if (has3 && !has2) return { label: "梯队断层", cls: "" };
-          if (has1 && has2 && has3) return { label: "梯队完整", cls: "full" };
-          if (has2 && has3) return { label: "中位梯队", cls: "mid" };
-          if (has1 && has2) return { label: "初级梯队", cls: "" };
-          if (has1) return { label: "首板集群", cls: "" };
+        function connectedCount(group) {
+          return group.stocks.filter(function (stock) { return stock.level > 1; }).length;
+        }
+
+        function groupStatus(group) {
+          if (group.stocks.length === 1) return { label: "独苗", cls: "" };
+          if (group.levels[1] && group.levels[2] && group.levels[3]) return { label: "梯队完整", cls: "full" };
+          if (group.levels[2] && group.levels[3]) return { label: "中位梯队", cls: "mid" };
+          if (group.levels[1] && group.levels[2]) return { label: "初级梯队", cls: "" };
+          if (group.levels[3] && !group.levels[2]) return { label: "梯队断层", cls: "" };
+          if (group.levels[1]) return { label: "首板集群", cls: "" };
           return { label: "梯队断层", cls: "" };
         }
 
-        var completenessOrder = { "梯队完整": 0, "中位梯队": 1, "初级梯队": 2, "梯队断层": 3, "首板集群": 4 };
-        var concepts = Object.keys(map).map(function (key) { return map[key]; })
-          .filter(function (item) { return item.stocks.length >= 2; })
-          .sort(function (a, b) {
-            var rankA = completenessOrder[chainStatus(a.levels).label];
-            var rankB = completenessOrder[chainStatus(b.levels).label];
-            return rankA - rankB || b.stocks.length - a.stocks.length || maxLevel(b.levels) - maxLevel(a.levels);
+        var groups = {};
+        Object.keys(map).forEach(function (key) {
+          var item = map[key];
+          var rule = groupOf(item.name);
+          if (!groups[rule.name]) {
+            groups[rule.name] = { name: rule.name, note: rule.note, stocks: [], levels: {}, concepts: [] };
+          }
+          groups[rule.name].stocks = groups[rule.name].stocks.concat(item.stocks);
+          groups[rule.name].concepts.push(item.name);
+          Object.keys(item.levels).forEach(function (level) {
+            groups[rule.name].levels[level] = (groups[rule.name].levels[level] || 0) + item.levels[level];
           });
+        });
 
-        if (!concepts.length) return '<div class="empty">暂无可归纳的题材梯队。</div>';
+        var statusOrder = { "梯队完整": 0, "中位梯队": 1, "初级梯队": 2, "梯队断层": 3, "首板集群": 4, "独苗": 5 };
+        var groupList = Object.keys(groups).map(function (key) { return groups[key]; }).sort(function (a, b) {
+          var rankA = statusOrder[groupStatus(a).label];
+          var rankB = statusOrder[groupStatus(b).label];
+          return rankA - rankB || b.stocks.length - a.stocks.length ||
+            connectedCount(b) - connectedCount(a) || maxLevel(b.levels) - maxLevel(a.levels);
+        });
 
-        var fullCount = concepts.filter(function (item) { return chainStatus(item.levels).label === "梯队完整"; }).length;
-        var firstCount = concepts.filter(function (item) { return !item.levels[2] && item.levels[1]; }).length;
+        if (!groupList.length) return '<div class="empty">暂无可归纳的题材梯队。</div>';
 
-        var cards = concepts.map(function (item) {
-          var status = chainStatus(item.levels);
+        var fullCount = groupList.filter(function (group) { return groupStatus(group).label === "梯队完整"; }).length;
+        var singleCount = groupList.filter(function (group) { return groupStatus(group).label === "独苗"; }).length;
+
+        var cards = groupList.map(function (group) {
+          var status = groupStatus(group);
           var chain = [6, 5, 4, 3, 2, 1].map(function (level) {
             var label = level === 1 ? "首板" : level + "连板";
-            var count = item.levels[level] || 0;
+            var count = group.levels[level] || 0;
             return '<span class="chain-step' + (count ? " has" : "") + '">' + label + " " + count + "</span>";
           }).join("");
-          var stocks = item.stocks.slice(0, 12).map(function (itemStock) {
+          var stocks = group.stocks.slice(0, 14).map(function (itemStock) {
             var badge = itemStock.level > 1 ? '<span class="chip-level">' + itemStock.level + '</span>' : "";
-            return '<span class="stock-chip">' + escapeHtml(itemStock.name) + badge + "</span>";
+            var title = itemStock.reason + (itemStock.time ? " · " + itemStock.time : "");
+            return '<span class="stock-chip" title="' + escapeHtml(title) + '">' + escapeHtml(itemStock.name) + badge + "</span>";
           }).join("");
-          if (item.stocks.length > 12) {
-            stocks += '<span class="stock-chip">+' + (item.stocks.length - 12) + "</span>";
+          if (group.stocks.length > 14) {
+            stocks += '<span class="stock-chip">+' + (group.stocks.length - 14) + "</span>";
           }
           return '<article class="concept-card">' +
             '<div class="concept-head">' +
-              '<div><div class="concept-name">' + escapeHtml(item.name) + '</div>' +
-              '<div class="concept-count">' + item.stocks.length + ' 只 · 最高 ' + (maxLevel(item.levels) || 1) + ' 板</div></div>' +
+              '<div><div class="concept-name">' + escapeHtml(group.name) + '</div>' +
+              '<div class="concept-count">' + group.stocks.length + ' 只 · 连板 ' + connectedCount(group) +
+              ' · 最高 ' + (maxLevel(group.levels) || 1) + ' 板 · ' + group.concepts.length + ' 个细分概念</div></div>' +
               '<span class="chain-badge ' + status.cls + '">' + status.label + '</span>' +
             '</div>' +
+            '<div class="concept-note">' + escapeHtml(group.note) + '</div>' +
             '<div class="chain">' + chain + '</div>' +
             '<div class="stock-chips">' + stocks + '</div>' +
           '</article>';
         }).join("");
 
         return '<div class="theme-summary">' +
-            '<span class="theme-summary-item">题材数 <b>' + concepts.length + '</b></span>' +
+            '<span class="theme-summary-item">题材组 <b>' + groupList.length + '</b></span>' +
             '<span class="theme-summary-item">梯队完整 <b>' + fullCount + '</b></span>' +
-            '<span class="theme-summary-item">首板集群 <b>' + firstCount + '</b></span>' +
+            '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
           '</div>' +
           '<div class="concept-grid">' + cards + '</div>';
       }
