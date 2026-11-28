@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="alternate icon" href="favicon.ico" />
   <title>涨停天梯 · 2026-11-26</title>
   <style>
     :root {
@@ -20,6 +22,8 @@
       --line: #e7dccd;
       --shadow: 0 24px 60px rgba(62, 38, 30, 0.10);
       --radius: 26px;
+      --page-pad: clamp(16px, 3.6vw, 42px);
+      --section-gap: clamp(12px, 1.5vw, 18px);
     }
 
     * { box-sizing: border-box; }
@@ -52,7 +56,7 @@
       z-index: 1;
       max-width: 1180px;
       margin: 0 auto;
-      padding: 28px 20px 56px;
+      padding: clamp(16px, 2.4vw, 28px) clamp(10px, 2vw, 20px) clamp(32px, 5vw, 56px);
     }
 
     .topbar {
@@ -133,9 +137,9 @@
     .hero {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: 28px;
+      gap: var(--section-gap);
       align-items: end;
-      padding: 42px 42px 28px;
+      padding: clamp(24px, 3.6vw, 42px) var(--page-pad) clamp(18px, 2.4vw, 28px);
       border-bottom: 1px solid var(--line);
     }
 
@@ -179,11 +183,11 @@
 
     .date-block {
       text-align: right;
-      min-width: 190px;
+      min-width: clamp(148px, 18vw, 210px);
     }
 
     .date-block .big {
-      font-size: 38px;
+      font-size: clamp(26px, 3.4vw, 38px);
       font-weight: 800;
       letter-spacing: 0.02em;
       line-height: 1;
@@ -197,7 +201,7 @@
     }
 
     .market-wrap {
-      padding: 26px 42px 28px;
+      padding: clamp(18px, 2.4vw, 26px) var(--page-pad) clamp(20px, 2.6vw, 28px);
       border-bottom: 1px solid var(--line);
       background: #fffdf9;
     }
@@ -224,7 +228,7 @@
 
     .index-grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
       gap: 10px;
       margin-bottom: 24px;
     }
@@ -270,7 +274,7 @@
 
     .bar-item {
       display: flex;
-      flex: 1 0 54px;
+      flex: 1 0 clamp(46px, 5.2vw, 72px);
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
@@ -306,11 +310,11 @@
     .metric-block + .metric-block { margin-top: 14px; }
     .metric-block .stats,
     .metric-block .promotion { border-bottom: 0; }
-    .metric-block .promotion { padding: 14px 42px 18px; }
+    .metric-block .promotion { padding: clamp(12px, 1.4vw, 14px) var(--page-pad) clamp(14px, 1.8vw, 18px); }
 
     .stats {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
       gap: 1px;
       background: var(--line);
       border-bottom: 1px solid var(--line);
@@ -318,7 +322,7 @@
 
     .stat {
       background: #fffaf2;
-      padding: 18px 42px;
+      padding: clamp(14px, 1.6vw, 18px) var(--page-pad);
       display: flex;
       align-items: baseline;
       justify-content: space-between;
@@ -326,14 +330,14 @@
     }
 
     .stat-label { color: var(--ink-soft); font-size: 12px; font-weight: 600; }
-    .stat-value { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+    .stat-value { font-size: clamp(22px, 2.6vw, 28px); font-weight: 800; letter-spacing: -0.02em; }
     .stat-value.up { color: var(--red); }
     .stat-value.down { color: var(--green); }
     .stat-value.neutral { color: var(--ink); }
     .stat-unit { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
 
     .promotion {
-      padding: 14px 42px 18px;
+      padding: 10px var(--page-pad) 14px;
       border-bottom: 1px solid var(--line);
       background: #fffaf2;
     }
@@ -350,7 +354,7 @@
 
     .promo-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
       gap: 8px;
     }
 
@@ -427,6 +431,49 @@
     .archive-item-date { font-size: 15px; font-weight: 800; }
     .archive-item-meta { margin-top: 4px; color: var(--ink-soft); font-size: 11px; }
 
+    .kline-modal {
+      width: min(820px, 100%);
+      max-height: 86vh;
+      overflow: auto;
+      padding: clamp(16px, 2.4vw, 24px);
+      border-radius: 22px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      box-shadow: 0 28px 70px rgba(36, 27, 26, 0.24);
+    }
+
+    .kline-meta { margin-top: 8px; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
+    .kline-stage { position: relative; margin-top: 10px; }
+    .kline-stage canvas { display: block; width: 100%; height: clamp(260px, 42vw, 380px); border-radius: 14px; background: #fffdf9; cursor: crosshair; }
+
+    .kline-tip {
+      position: absolute;
+      z-index: 2;
+      min-width: 158px;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255, 253, 249, 0.97);
+      box-shadow: 0 10px 24px rgba(36, 27, 26, 0.16);
+      pointer-events: none;
+      color: var(--ink);
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    .kline-tip b { display: block; margin-bottom: 4px; font-size: 12px; }
+    .kline-tip .up { color: var(--red); font-weight: 800; }
+    .kline-tip .down { color: var(--green); font-weight: 800; }
+    .kline-tip .row { display: flex; justify-content: space-between; gap: 12px; }
+
+    .kline-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 11px; color: var(--ink-soft); font-weight: 700; }
+    .kline-legend span { padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fffaf2; }
+    .kline-legend b { margin-left: 3px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .kline-legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; border-radius: 999px; vertical-align: middle; }
+    .kline-legend .ma5 { background: #c62828; }
+    .kline-legend .ma10 { background: #c89b3c; }
+    .kline-legend .ma20 { background: #2f6fa8; }
+
     .modal-foot {
       display: flex;
       align-items: center;
@@ -444,7 +491,7 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      padding: 20px 42px;
+      padding: clamp(14px, 1.8vw, 20px) var(--page-pad);
       border-bottom: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.6);
     }
@@ -508,7 +555,7 @@
 
     .concept-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
       gap: 12px;
     }
 
@@ -523,6 +570,7 @@
     .concept-card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(62, 38, 30, 0.08); }
 
     .concept-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .concept-badges { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
     .concept-name { font-size: 15px; font-weight: 800; line-height: 1.4; }
     .concept-count { margin-top: 3px; font-size: 11px; color: var(--ink-soft); }
     .concept-note { margin-top: 7px; font-size: 11px; color: var(--ink-soft); line-height: 1.5; }
@@ -540,6 +588,39 @@
 
     .chain-badge.full { background: var(--red-soft); color: var(--red); }
     .chain-badge.mid { background: var(--gold-soft); color: #8a671b; }
+
+    .chain-badge.new-badge {
+      position: relative;
+      width: 46px;
+      height: 26px;
+      padding: 0;
+      border-radius: 0;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #ffd166 0%, #ff8a3d 48%, #c62828 100%);
+      color: #fff;
+      clip-path: polygon(
+        50% 0%, 58% 17%, 73% 6%, 75% 25%, 95% 21%, 85% 39%,
+        100% 50%, 85% 61%, 95% 79%, 75% 75%, 73% 94%, 58% 83%,
+        50% 100%, 42% 83%, 27% 94%, 25% 75%, 5% 79%, 15% 61%,
+        0% 50%, 15% 39%, 5% 21%, 25% 25%, 27% 6%, 42% 17%
+      );
+      filter: drop-shadow(0 3px 6px rgba(198, 40, 40, 0.38));
+      animation: blastPop 1.4s ease-in-out infinite alternate;
+    }
+
+    .chain-badge.new-badge span {
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(91, 31, 14, 0.55);
+    }
+
+    @keyframes blastPop {
+      from { transform: scale(0.96) rotate(-5deg); filter: brightness(1) drop-shadow(0 3px 6px rgba(198, 40, 40, 0.38)); }
+      to { transform: scale(1.06) rotate(5deg); filter: brightness(1.12) drop-shadow(0 5px 10px rgba(198, 40, 40, 0.45)); }
+    }
 
     .chain {
       display: flex;
@@ -590,14 +671,14 @@
       box-shadow: 0 1px 3px rgba(142, 27, 27, 0.3);
     }
 
-    .content { padding: 30px 42px 36px; }
+    .content { padding: clamp(20px, 2.8vw, 30px) var(--page-pad) clamp(26px, 3.4vw, 36px); }
 
     .ladder { display: grid; gap: 14px; }
 
     .tier {
       display: grid;
-      grid-template-columns: 132px minmax(0, 1fr);
-      gap: 18px;
+      grid-template-columns: clamp(108px, 13vw, 148px) minmax(0, 1fr);
+      gap: var(--section-gap);
       align-items: stretch;
       padding: 16px 18px 16px 16px;
       border: 1px solid var(--line);
@@ -646,7 +727,7 @@
 
     .stock-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
       gap: 10px;
       align-content: start;
     }
@@ -657,6 +738,7 @@
       border-radius: 14px;
       border: 1px solid rgba(231, 220, 205, 0.9);
       background: #fff;
+      cursor: pointer;
       transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
 
@@ -724,7 +806,7 @@
     }
 
     .footer {
-      padding: 22px 42px 30px;
+      padding: clamp(18px, 2vw, 22px) var(--page-pad) clamp(22px, 2.8vw, 30px);
       border-top: 1px solid var(--line);
       background: #fcf8f2;
       color: var(--ink-soft);
@@ -735,25 +817,21 @@
     .footer .disclaimer { margin-top: 8px; color: #9b8c83; }
 
     @media (max-width: 760px) {
-      .shell { padding: 18px 12px 36px; }
-      .hero { grid-template-columns: 1fr; padding: 30px 22px 22px; gap: 18px; }
+      .hero { grid-template-columns: 1fr; }
       .date-block { text-align: left; }
-      .market-wrap { padding: 22px; }
-      .index-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .index-card:last-child { grid-column: 1 / -1; }
-      .bar-chart { gap: 8px; }
-      .bar-fill { width: 72%; }
-      .metric-block { margin: 14px 0 0; }
-      .metric-block .promotion { padding: 14px 22px 18px; }
-      .stats { grid-template-columns: repeat(2, 1fr); }
-      .stat { padding: 14px 22px; }
-      .toolbar { padding: 16px 22px; }
-      .content { padding: 22px; }
-      .tier { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
-      .tier-badge { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 12px; min-height: 0; padding: 10px 14px; }
+      .tier { grid-template-columns: 1fr; }
+      .tier-badge { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 12px; min-height: 0; }
       .tier-badge span { margin-top: 0; }
-      .footer { padding: 20px 22px 28px; }
+      .stock-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); }
       .topbar { align-items: flex-start; }
+    }
+
+    @media (max-width: 480px) {
+      .brand-text small { display: none; }
+      .seg { width: 100%; }
+      .seg button { flex: 1; padding: 7px 8px; }
+      .ratio-row { flex-wrap: wrap; }
+      .ratio-track { order: 3; flex-basis: 100%; }
     }
 
     @media print {
@@ -819,6 +897,25 @@
     </main>
   </div>
 
+  <div class="modal-mask" id="klineModal" hidden>
+    <div class="kline-modal" role="dialog" aria-modal="true" aria-label="K线走势">
+      <div class="modal-head">
+        <div class="modal-title" id="klineTitle">K线走势</div>
+        <button class="modal-close" id="klineClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="kline-meta" id="klineMeta">加载中…</div>
+      <div class="kline-legend">
+        <span><i class="ma5"></i>MA5 <b id="ma5Value">—</b></span>
+        <span><i class="ma10"></i>MA10 <b id="ma10Value">—</b></span>
+        <span><i class="ma20"></i>MA20 <b id="ma20Value">—</b></span>
+      </div>
+      <div class="kline-stage">
+        <canvas id="klineCanvas"></canvas>
+        <div class="kline-tip" id="klineTip" hidden></div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-mask" id="archiveModal" hidden>
     <div class="archive-modal" role="dialog" aria-modal="true" aria-label="归档记录">
       <div class="modal-head">
@@ -853,6 +950,17 @@
       var archiveDesc = document.getElementById("archiveDesc");
       var market = document.getElementById("market");
       var promotion = document.getElementById("promotion");
+      var klineModal = document.getElementById("klineModal");
+      var klineTitle = document.getElementById("klineTitle");
+      var klineMeta = document.getElementById("klineMeta");
+      var klineCanvas = document.getElementById("klineCanvas");
+      var klineTip = document.getElementById("klineTip");
+      var ma5Value = document.getElementById("ma5Value");
+      var ma10Value = document.getElementById("ma10Value");
+      var ma20Value = document.getElementById("ma20Value");
+      var currentKlineRows = [];
+      var currentKlineGeometry = null;
+      var klineHoverIndex = -1;
       function escapeHtml(value) {
         return String(value == null ? "" : value)
           .replace(/&/g, "&amp;")
@@ -864,6 +972,40 @@
 
       function historyList() {
         return Array.isArray(window.LADDER_HISTORY) ? window.LADDER_HISTORY : [todayData];
+      }
+
+      function syncViewButtons() {
+        document.querySelectorAll(".seg button").forEach(function (button) {
+          button.classList.toggle("active", button.getAttribute("data-view") === state.view);
+        });
+      }
+
+      function writeUrlState() {
+        var params = new URLSearchParams();
+        params.set("view", state.view);
+        if (state.level !== "all") params.set("level", state.level);
+        if (data.meta.date !== todayData.meta.date) params.set("date", data.meta.date);
+        var hash = "#" + params.toString();
+        try {
+          history.replaceState(null, "", hash);
+        } catch (error) {
+          if (window.location.hash !== hash) window.location.hash = hash;
+        }
+      }
+
+      function applyUrlState() {
+        var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+        var view = params.get("view");
+        if (view === "ladder" || view === "table" || view === "theme") state.view = view;
+        var level = params.get("level");
+        if (level && (level === "all" || /^\d+$/.test(level))) state.level = level;
+        var date = params.get("date");
+        if (date && date !== todayData.meta.date) {
+          historyList().forEach(function (snapshot) {
+            if (snapshot.meta.date === date) data = snapshot;
+          });
+        }
+        syncViewButtons();
       }
 
       function stockCount(snapshot) {
@@ -909,6 +1051,7 @@
         renderPromotion();
         renderFooter();
         render();
+        writeUrlState();
       }
 
       function renderMarket() {
@@ -1021,22 +1164,6 @@
           return { name: "其他概念", note: "尚未归入主线题材的个股", words: [] };
         }
 
-        var map = {};
-        data.tiers.forEach(function (tierItem) {
-          tierItem.stocks.forEach(function (stock) {
-            var concept = String(stock.primaryTheme || stock.theme || "未标注");
-            if (!map[concept]) map[concept] = { name: concept, levels: {}, stocks: [] };
-            map[concept].levels[tierItem.level] = (map[concept].levels[tierItem.level] || 0) + 1;
-            map[concept].stocks.push({
-              name: stock.name,
-              code: stock.code,
-              level: tierItem.level,
-              reason: stock.theme || "",
-              time: stock.limitTime || ""
-            });
-          });
-        });
-
         function maxLevel(levels) {
           return Object.keys(levels).reduce(function (max, key) {
             return Math.max(max, Number(key) || 0);
@@ -1057,27 +1184,62 @@
           return { label: "梯队断层", cls: "" };
         }
 
-        var groups = {};
-        Object.keys(map).forEach(function (key) {
-          var item = map[key];
-          var rule = groupOf(item.name);
-          if (!groups[rule.name]) {
-            groups[rule.name] = { name: rule.name, note: rule.note, stocks: [], levels: {}, concepts: [] };
-          }
-          groups[rule.name].stocks = groups[rule.name].stocks.concat(item.stocks);
-          groups[rule.name].concepts.push(item.name);
-          Object.keys(item.levels).forEach(function (level) {
-            groups[rule.name].levels[level] = (groups[rule.name].levels[level] || 0) + item.levels[level];
+        function buildGroups(source, previousNames) {
+          var map = {};
+          source.tiers.forEach(function (tierItem) {
+            tierItem.stocks.forEach(function (stock) {
+              var concept = String(stock.primaryTheme || stock.theme || "未标注");
+              if (!map[concept]) map[concept] = { name: concept, levels: {}, stocks: [] };
+              map[concept].levels[tierItem.level] = (map[concept].levels[tierItem.level] || 0) + 1;
+              map[concept].stocks.push({
+                name: stock.name,
+                code: stock.code,
+                level: tierItem.level,
+                reason: stock.theme || "",
+                time: stock.limitTime || ""
+              });
+            });
           });
-        });
 
-        var statusOrder = { "梯队完整": 0, "中位梯队": 1, "初级梯队": 2, "梯队断层": 3, "首板集群": 4, "独苗": 5 };
-        var groupList = Object.keys(groups).map(function (key) { return groups[key]; }).sort(function (a, b) {
-          var rankA = statusOrder[groupStatus(a).label];
-          var rankB = statusOrder[groupStatus(b).label];
-          return rankA - rankB || b.stocks.length - a.stocks.length ||
-            connectedCount(b) - connectedCount(a) || maxLevel(b.levels) - maxLevel(a.levels);
-        });
+          var groups = {};
+          Object.keys(map).forEach(function (key) {
+            var item = map[key];
+            var rule = groupOf(item.name);
+            if (!groups[rule.name]) {
+              groups[rule.name] = { name: rule.name, note: rule.note, stocks: [], levels: {}, concepts: [], isNew: false };
+            }
+            groups[rule.name].stocks = groups[rule.name].stocks.concat(item.stocks);
+            groups[rule.name].concepts.push(item.name);
+            Object.keys(item.levels).forEach(function (level) {
+              groups[rule.name].levels[level] = (groups[rule.name].levels[level] || 0) + item.levels[level];
+            });
+          });
+
+          if (previousNames) {
+            Object.keys(groups).forEach(function (key) {
+              groups[key].isNew = !previousNames[key];
+            });
+          }
+
+          var statusOrder = { "梯队完整": 0, "中位梯队": 1, "初级梯队": 2, "梯队断层": 3, "首板集群": 4, "独苗": 5 };
+          return Object.keys(groups).map(function (key) { return groups[key]; }).sort(function (a, b) {
+            var rankA = statusOrder[groupStatus(a).label];
+            var rankB = statusOrder[groupStatus(b).label];
+            return rankA - rankB || (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) ||
+              b.stocks.length - a.stocks.length || connectedCount(b) - connectedCount(a) ||
+              maxLevel(b.levels) - maxLevel(a.levels);
+          });
+        }
+
+        var history = window.LADDER_HISTORY || [];
+        var currentIndex = history.indexOf(data);
+        var previous = currentIndex > 0 ? history[currentIndex - 1] : null;
+        var previousNames = null;
+        if (previous) {
+          previousNames = {};
+          buildGroups(previous, null).forEach(function (group) { previousNames[group.name] = true; });
+        }
+        var groupList = buildGroups(data, previousNames);
 
         if (!groupList.length) return '<div class="empty">暂无可归纳的题材梯队。</div>';
 
@@ -1086,6 +1248,9 @@
 
         var cards = groupList.map(function (group) {
           var status = groupStatus(group);
+          var isNew = Boolean(group.isNew);
+          var badges = '<span class="chain-badge ' + status.cls + '">' + status.label + '</span>' +
+            (isNew ? '<span class="chain-badge new-badge"><span>新增</span></span>' : '');
           var chain = [6, 5, 4, 3, 2, 1].map(function (level) {
             var label = level === 1 ? "首板" : level + "连板";
             var count = group.levels[level] || 0;
@@ -1104,7 +1269,7 @@
               '<div><div class="concept-name">' + escapeHtml(group.name) + '</div>' +
               '<div class="concept-count">' + group.stocks.length + ' 只 · 连板 ' + connectedCount(group) +
               ' · 最高 ' + (maxLevel(group.levels) || 1) + ' 板 · ' + group.concepts.length + ' 个细分概念</div></div>' +
-              '<span class="chain-badge ' + status.cls + '">' + status.label + '</span>' +
+              '<div class="concept-badges">' + badges + '</div>' +
             '</div>' +
             '<div class="concept-note">' + escapeHtml(group.note) + '</div>' +
             '<div class="chain">' + chain + '</div>' +
@@ -1118,6 +1283,387 @@
             '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
           '</div>' +
           '<div class="concept-grid">' + cards + '</div>';
+      }
+
+      function symbolOf(code) {
+        var value = String(code || "");
+        if (value.indexOf("6") === 0) return "sh" + value;
+        if (value.indexOf("0") === 0 || value.indexOf("3") === 0) return "sz" + value;
+        if (value.indexOf("8") === 0 || value.indexOf("4") === 0) return "bj" + value;
+        return "sh" + value;
+      }
+
+      function movingAverage(rows, period) {
+        var result = [];
+        var sum = 0;
+        for (var i = 0; i < rows.length; i++) {
+          sum += Number(rows[i][2]);
+          if (i >= period) sum -= Number(rows[i - period][2]);
+          result.push(i >= period - 1 ? sum / period : null);
+        }
+        return result;
+      }
+
+      function ema(values, period) {
+        var result = [];
+        var k = 2 / (period + 1);
+        var prev = values[0] || 0;
+        for (var i = 0; i < values.length; i++) {
+          prev = i === 0 ? values[i] : values[i] * k + prev * (1 - k);
+          result.push(prev);
+        }
+        return result;
+      }
+
+      function volumeMovingAverage(rows, period) {
+        var result = [];
+        var sum = 0;
+        for (var i = 0; i < rows.length; i++) {
+          sum += Number(rows[i][5] || 0);
+          if (i >= period) sum -= Number(rows[i - period][5] || 0);
+          result.push(i >= period - 1 ? sum / period : null);
+        }
+        return result;
+      }
+
+      function drawKline(rows, hoverIndex) {
+        currentKlineRows = rows;
+        var hover = typeof hoverIndex === "number" ? hoverIndex : -1;
+        requestAnimationFrame(function () {
+          var rect = klineCanvas.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          var dpr = window.devicePixelRatio || 1;
+          klineCanvas.width = Math.round(rect.width * dpr);
+          klineCanvas.height = Math.round(rect.height * dpr);
+          var ctx = klineCanvas.getContext("2d");
+          ctx.scale(dpr, dpr);
+
+          var width = rect.width;
+          var height = rect.height;
+          var pad = { left: 8, right: 52, top: 12, bottom: 28 };
+          var view = rows.slice(-60);
+          var ma5 = movingAverage(rows, 5).slice(-view.length);
+          var ma10 = movingAverage(rows, 10).slice(-view.length);
+          var ma20 = movingAverage(rows, 20).slice(-view.length);
+          var volMa144 = volumeMovingAverage(rows, 144).slice(-view.length);
+
+          var lows = view.map(function (row) { return Number(row[4]); });
+          var highs = view.map(function (row) { return Number(row[3]); });
+          var maValues = [ma5, ma10, ma20].reduce(function (all, list) {
+            return all.concat(list.filter(function (value) { return value != null; }));
+          }, []);
+          var min = Math.min.apply(null, lows.concat(maValues));
+          var max = Math.max.apply(null, highs.concat(maValues));
+          var span = max - min || 1;
+          min -= span * 0.06;
+          max += span * 0.06;
+          span = max - min;
+
+          var closes = rows.map(function (row) { return Number(row[2]); });
+          var ema10 = ema(closes, 10);
+          var ema20 = ema(closes, 20);
+          var difFull = ema10.map(function (value, i) { return value - ema20[i]; });
+          var deaFull = ema(difFull, 7);
+          var histFull = difFull.map(function (value, i) { return 2 * (value - deaFull[i]); });
+          var macdDif = difFull.slice(-view.length);
+          var macdDea = deaFull.slice(-view.length);
+          var macdHist = histFull.slice(-view.length);
+
+          var plotW = width - pad.left - pad.right;
+          var plotH = height - pad.top - pad.bottom;
+          var priceH = plotH * 0.55;
+          var volumeH = plotH * 0.18;
+          var macdH = plotH * 0.19;
+          var gap = Math.max(6, plotH - priceH - volumeH - macdH);
+          var volumeTop = pad.top + priceH + gap * 0.45;
+          var volumeBottom = volumeTop + volumeH;
+          var macdTop = volumeBottom + gap * 0.55;
+          var macdBottom = macdTop + macdH;
+          var stepX = plotW / Math.max(view.length, 1);
+          var xOf = function (i) { return pad.left + stepX * (i + 0.5); };
+          var yOf = function (value) { return pad.top + (max - value) / span * priceH; };
+          currentKlineGeometry = {
+            rows: rows, view: view, ma5: ma5, ma10: ma10, ma20: ma20, volMa144: volMa144,
+            macdDif: macdDif, macdDea: macdDea, macdHist: macdHist,
+            pad: pad, plotW: plotW, plotH: plotH, priceH: priceH,
+            volumeTop: volumeTop, volumeBottom: volumeBottom,
+            macdTop: macdTop, macdBottom: macdBottom, stepX: stepX,
+            min: min, max: max, span: span, width: width, height: height,
+            xOf: xOf, yOf: yOf
+          };
+          updateKlineLegend(hover >= 0 ? hover : view.length - 1);
+          var labelIndex = hover >= 0 && hover < view.length ? hover : view.length - 1;
+
+          ctx.fillStyle = "#fffdf9";
+          ctx.fillRect(0, 0, width, height);
+          ctx.strokeStyle = "#eadfd2";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 4]);
+          for (var g = 0; g <= 4; g++) {
+            var gy = pad.top + priceH * g / 4;
+            ctx.beginPath();
+            ctx.moveTo(pad.left, gy);
+            ctx.lineTo(width - pad.right, gy);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+
+          var candleW = Math.max(2, Math.min(9, stepX * 0.62));
+          view.forEach(function (row, i) {
+            var open = Number(row[1]);
+            var close = Number(row[2]);
+            var high = Number(row[3]);
+            var low = Number(row[4]);
+            var up = close >= open;
+            var color = up ? "#c62828" : "#1f7a55";
+            var x = xOf(i);
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x, yOf(high));
+            ctx.lineTo(x, yOf(low));
+            ctx.stroke();
+            var top = yOf(Math.max(open, close));
+            var bottom = yOf(Math.min(open, close));
+            ctx.fillRect(x - candleW / 2, top, candleW, Math.max(1.2, bottom - top));
+          });
+
+          function drawLine(values, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.7;
+            ctx.lineJoin = "round";
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            var started = false;
+            values.forEach(function (value, i) {
+              if (value == null) return;
+              var x = xOf(i);
+              var y = yOf(value);
+              if (!started) { ctx.moveTo(x, y); started = true; }
+              else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+
+          drawLine(ma5, "#c62828");
+          drawLine(ma10, "#c89b3c");
+          drawLine(ma20, "#2f6fa8");
+
+          var volumeMax = Math.max.apply(null,
+            view.map(function (row) { return Number(row[5] || 0); })
+              .concat(volMa144.filter(function (value) { return value != null; }))
+          ) || 1;
+          ctx.fillStyle = "#8a7d74";
+          ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "left";
+          view.forEach(function (row, i) {
+            var volume = Number(row[5] || 0);
+            var barH = Math.max(1, volume / volumeMax * (volumeBottom - volumeTop - 2));
+            var up = Number(row[2]) >= Number(row[1]);
+            ctx.fillStyle = up ? "rgba(198, 40, 40, 0.55)" : "rgba(31, 122, 85, 0.55)";
+            ctx.fillRect(xOf(i) - candleW / 2, volumeBottom - barH, candleW, barH);
+          });
+
+          ctx.strokeStyle = "#7a5ea8";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          var volStarted = false;
+          volMa144.forEach(function (value, i) {
+            if (value == null) return;
+            var y = volumeBottom - value / volumeMax * (volumeBottom - volumeTop - 2);
+            if (!volStarted) { ctx.moveTo(xOf(i), y); volStarted = true; }
+            else ctx.lineTo(xOf(i), y);
+          });
+          ctx.stroke();
+          ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "left";
+          var volLabel = "VOL";
+          var volLabelWidth = ctx.measureText(volLabel).width;
+          ctx.fillStyle = "#8a7d74";
+          ctx.fillText(volLabel, pad.left + 2, volumeTop + 10);
+          ctx.fillStyle = "#7a5ea8";
+          ctx.fillText(
+            " MA144 " + (volMa144[labelIndex] != null ? (volMa144[labelIndex] / 10000).toFixed(2) + " 万手" : "—"),
+            pad.left + 2 + volLabelWidth,
+            volumeTop + 10
+          );
+
+          var macdValues = macdHist.concat(macdDif, macdDea).filter(function (value) { return value != null; });
+          var macdAbs = Math.max.apply(null, macdValues.map(Math.abs).concat([0.01]));
+          var macdMid = (macdTop + macdBottom) / 2;
+          var macdYOf = function (value) { return macdMid - value / macdAbs * (macdH / 2 - 2); };
+          ctx.strokeStyle = "#eadfd2";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, macdMid);
+          ctx.lineTo(width - pad.right, macdMid);
+          ctx.stroke();
+          ctx.fillStyle = "#8a7d74";
+          ctx.textAlign = "left";
+          var macdLabel = "MACD(10,20,7)";
+          var macdLabelWidth = ctx.measureText(macdLabel).width;
+          ctx.fillText(macdLabel, pad.left + 2, macdTop + 10);
+
+          var difText = " DIF " + (macdDif[labelIndex] != null ? macdDif[labelIndex].toFixed(2) : "—");
+          var deaText = " DEA " + (macdDea[labelIndex] != null ? macdDea[labelIndex].toFixed(2) : "—");
+          var difWidth = ctx.measureText(difText).width;
+          ctx.fillStyle = "#c89b3c";
+          ctx.fillText(difText, pad.left + 2 + macdLabelWidth, macdTop + 10);
+          ctx.fillStyle = "#2f6fa8";
+          ctx.fillText(deaText, pad.left + 2 + macdLabelWidth + difWidth, macdTop + 10);
+
+          var macdBarW = Math.max(1, Math.min(4, stepX * 0.28));
+          macdHist.forEach(function (value, i) {
+            var y = macdYOf(value);
+            ctx.fillStyle = value >= 0 ? "rgba(198, 40, 40, 0.65)" : "rgba(31, 122, 85, 0.65)";
+            ctx.fillRect(xOf(i) - macdBarW / 2, Math.min(y, macdMid), macdBarW, Math.max(1, Math.abs(y - macdMid)));
+          });
+
+          function drawMacdLine(values, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            var started = false;
+            values.forEach(function (value, i) {
+              if (value == null) return;
+              var x = xOf(i);
+              var y = macdYOf(value);
+              if (!started) { ctx.moveTo(x, y); started = true; }
+              else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+          }
+          drawMacdLine(macdDif, "#c89b3c");
+          drawMacdLine(macdDea, "#2f6fa8");
+
+          ctx.fillStyle = "#6d5f5a";
+          ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "right";
+          for (var labelIndex = 0; labelIndex <= 4; labelIndex++) {
+            var value = max - span * labelIndex / 4;
+            var ly = pad.top + priceH * labelIndex / 4 + 3;
+            ctx.fillText(value.toFixed(2), width - 6, ly);
+          }
+
+          ctx.textAlign = "left";
+          ctx.fillText(view[0][0], pad.left, height - 8);
+          ctx.textAlign = "center";
+          ctx.fillText(view[Math.floor(view.length / 2)][0], width / 2, height - 8);
+          ctx.textAlign = "right";
+          ctx.fillText(view[view.length - 1][0], width - pad.right, height - 8);
+
+          var lastRow = view[view.length - 1];
+          var lastClose = Number(lastRow[2]);
+          var lastUp = lastClose >= Number(lastRow[1]);
+          var lastY = yOf(lastClose);
+          ctx.fillStyle = lastUp ? "#c62828" : "#1f7a55";
+          ctx.fillRect(width - pad.right + 2, lastY - 10, pad.right - 8, 20);
+          ctx.fillStyle = "#fff";
+          ctx.textAlign = "center";
+          ctx.fillText(lastClose.toFixed(2), width - pad.right / 2 + 2, lastY + 3);
+
+          if (hover >= 0 && hover < view.length) {
+            var hoverRow = view[hover];
+            var hx = xOf(hover);
+            var hy = yOf(Number(hoverRow[2]));
+            ctx.strokeStyle = "rgba(36, 27, 26, 0.45)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(hx, pad.top);
+            ctx.lineTo(hx, pad.top + plotH);
+            ctx.moveTo(pad.left, hy);
+            ctx.lineTo(width - pad.right, hy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#241b1a";
+            ctx.beginPath();
+            ctx.arc(hx, hy, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+
+      function updateKlineLegend(index) {
+        var geometry = currentKlineGeometry;
+        if (!geometry) return;
+        var position = Math.max(0, Math.min(geometry.view.length - 1, index));
+        var fmt = function (value) { return value == null ? "—" : Number(value).toFixed(2); };
+        ma5Value.textContent = fmt(geometry.ma5[position]);
+        ma10Value.textContent = fmt(geometry.ma10[position]);
+        ma20Value.textContent = fmt(geometry.ma20[position]);
+      }
+
+      function showKlineTip(index, event) {
+        var geometry = currentKlineGeometry;
+        if (!geometry || !geometry.view[index]) return;
+        var row = geometry.view[index];
+        var open = Number(row[1]);
+        var close = Number(row[2]);
+        var high = Number(row[3]);
+        var low = Number(row[4]);
+        var prevClose = index > 0 ? Number(geometry.view[index - 1][2]) : open;
+        var pct = prevClose ? (close - prevClose) / prevClose * 100 : 0;
+        var tone = pct >= 0 ? "up" : "down";
+        var fmt = function (value) { return value == null ? "—" : Number(value).toFixed(2); };
+        var volume = Number(row[5] || 0);
+
+        klineTip.innerHTML =
+          '<b>' + escapeHtml(row[0]) + '</b>' +
+          '<div class="row"><span>开盘</span><span>' + fmt(open) + '</span></div>' +
+          '<div class="row"><span>最高</span><span>' + fmt(high) + '</span></div>' +
+          '<div class="row"><span>最低</span><span>' + fmt(low) + '</span></div>' +
+          '<div class="row"><span>收盘</span><span>' + fmt(close) + '</span></div>' +
+          '<div class="row"><span>涨跌</span><span class="' + tone + '">' + (pct >= 0 ? "+" : "") + pct.toFixed(2) + '%</span></div>' +
+          '<div class="row"><span>成交量</span><span>' + (volume / 10000).toFixed(2) + ' 万手</span></div>';
+        klineTip.hidden = false;
+
+        var stageRect = klineCanvas.parentElement.getBoundingClientRect();
+        var localX = event.clientX - stageRect.left;
+        var localY = event.clientY - stageRect.top;
+        var x = localX + 14;
+        var y = localY + 14;
+        if (x + klineTip.offsetWidth > stageRect.width - 6) x = localX - klineTip.offsetWidth - 14;
+        if (y + klineTip.offsetHeight > stageRect.height - 6) y = localY - klineTip.offsetHeight - 14;
+        klineTip.style.left = Math.max(6, x) + "px";
+        klineTip.style.top = Math.max(6, y) + "px";
+      }
+
+      async function openKlineModal(stock) {
+        var symbol = symbolOf(stock.code);
+        currentKlineRows = [];
+        currentKlineGeometry = null;
+        klineHoverIndex = -1;
+        klineTip.hidden = true;
+        ma5Value.textContent = "—";
+        ma10Value.textContent = "—";
+        ma20Value.textContent = "—";
+        klineModal.hidden = false;
+        klineTitle.textContent = (stock.name || "标的") + " · K线走势";
+        klineMeta.textContent = "加载中…";
+        var ctx = klineCanvas.getContext("2d");
+        ctx.clearRect(0, 0, klineCanvas.width, klineCanvas.height);
+
+        try {
+          var url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + symbol + ",day,,,220,qfq";
+          var response = await fetch(url);
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          var json = await response.json();
+          var payload = (json.data || {})[symbol] || {};
+          var rows = payload.qfqday || payload.day || [];
+          if (!rows.length) throw new Error("暂无日K数据");
+          var last = rows[rows.length - 1];
+          var prev = rows.length > 1 ? rows[rows.length - 2] : null;
+          var lastClose = Number(last[2]);
+          var prevClose = prev ? Number(prev[2]) : lastClose;
+          var dayPct = prevClose ? (lastClose - prevClose) / prevClose * 100 : 0;
+          klineMeta.textContent = "前复权 · 最近 " + Math.min(60, rows.length) + " 个交易日 · 最新 " + last[0] +
+            " 收盘 " + lastClose.toFixed(2) + "（" + (dayPct >= 0 ? "+" : "") + dayPct.toFixed(2) + "%）";
+          drawKline(rows);
+        } catch (error) {
+          klineMeta.textContent = "K线数据加载失败：" + (error && error.message ? error.message : "未知错误");
+        }
       }
 
       function renderHead() {
@@ -1178,7 +1724,7 @@
         return '<div class="ladder">' + tiers.map(function (tier) {
           var cards = tier.stocks.map(function (stock) {
             var boardClass = stock.boardType === "一字板" ? "one" : (stock.boardType === "T字板" ? "t" : "");
-            return '<article class="stock">' +
+            return '<article class="stock" data-code="' + escapeHtml(stock.code || "") + '" data-name="' + escapeHtml(stock.name || "") + '" data-tag="' + escapeHtml(stock.tag || "") + '">' +
               '<div class="stock-top"><div class="stock-title"><span class="stock-name">' + escapeHtml(stock.name) + '</span>' +
               (stock.code ? '<span class="stock-code">' + escapeHtml(stock.code) + '</span>' : '') + '</div>' +
               '<span class="stock-tag">' + escapeHtml(stock.tag) + '</span></div>' +
@@ -1239,10 +1785,9 @@
         button.addEventListener("click", function () {
           state.view = button.getAttribute("data-view");
           if (state.view === "theme") state.level = "all";
-          document.querySelectorAll(".seg button").forEach(function (item) {
-            item.classList.toggle("active", item === button);
-          });
+          syncViewButtons();
           render();
+          writeUrlState();
         });
       });
 
@@ -1251,6 +1796,7 @@
         if (!chip) return;
         state.level = chip.getAttribute("data-level");
         render();
+        writeUrlState();
       });
 
       document.getElementById("archiveBtn").addEventListener("click", function () {
@@ -1275,11 +1821,65 @@
         openArchive(item.getAttribute("data-date"));
       });
 
+      content.addEventListener("click", function (event) {
+        var card = event.target.closest(".stock[data-code]");
+        if (!card || !card.getAttribute("data-code")) return;
+        openKlineModal({
+          name: card.getAttribute("data-name"),
+          code: card.getAttribute("data-code"),
+          tag: card.getAttribute("data-tag")
+        });
+      });
+
+      klineCanvas.addEventListener("pointermove", function (event) {
+        if (!currentKlineGeometry || !currentKlineRows.length) return;
+        var rect = klineCanvas.getBoundingClientRect();
+        var localX = event.clientX - rect.left;
+        var geometry = currentKlineGeometry;
+        var index = Math.floor((localX - geometry.pad.left) / geometry.stepX);
+        index = Math.max(0, Math.min(geometry.view.length - 1, index));
+        klineHoverIndex = index;
+        drawKline(currentKlineRows, index);
+        updateKlineLegend(index);
+        showKlineTip(index, event);
+      });
+
+      klineCanvas.addEventListener("pointerleave", function () {
+        klineHoverIndex = -1;
+        klineTip.hidden = true;
+        if (currentKlineRows.length) drawKline(currentKlineRows);
+      });
+
+      document.getElementById("klineClose").addEventListener("click", function () {
+        klineModal.hidden = true;
+        klineTip.hidden = true;
+      });
+
+      klineModal.addEventListener("click", function (event) {
+        if (event.target === klineModal) {
+          klineModal.hidden = true;
+          klineTip.hidden = true;
+        }
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !klineModal.hidden) {
+          klineModal.hidden = true;
+          klineTip.hidden = true;
+        }
+      });
+
+      window.addEventListener("resize", function () {
+        if (!klineModal.hidden && currentKlineRows.length) drawKline(currentKlineRows);
+      });
+
+      applyUrlState();
       renderHead();
       renderMarket();
       renderPromotion();
       renderFooter();
       render();
+      writeUrlState();
     })();
   </script>
 </body>
