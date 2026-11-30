@@ -836,6 +836,8 @@
 
     .stock-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .stock-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+    /* 4字名字分两行时，代码垂直居中于两行之间；3字名字仍按基线对齐 */
+    .stock-title.two-line { align-items: center; }
     .stock-name { font-size: 17px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
     .stock-name.name-2line {
       display: inline-block;
@@ -2071,11 +2073,12 @@
           var cards = tier.stocks.map(function (stock) {
             var boardClass = stock.boardType === "一字板" ? "one" : (stock.boardType === "T字板" ? "t" : "");
             var nameText = String(stock.name || "");
-            var nameHtml = nameText.length === 4
+            var isTwoLine = nameText.length === 4;
+            var nameHtml = isTwoLine
               ? '<span class="stock-name name-2line">' + escapeHtml(nameText.slice(0, 2)) + '<br>' + escapeHtml(nameText.slice(2)) + '</span>'
               : '<span class="stock-name">' + escapeHtml(nameText) + '</span>';
             return '<article class="stock" data-code="' + escapeHtml(stock.code || "") + '" data-name="' + escapeHtml(stock.name || "") + '" data-tag="' + escapeHtml(stock.tag || "") + '">' +
-              '<div class="stock-top"><div class="stock-title">' + nameHtml +
+              '<div class="stock-top"><div class="stock-title' + (isTwoLine ? ' two-line' : '') + '">' + nameHtml +
               (stock.code ? '<span class="stock-code">' + escapeHtml(stock.code) + '</span>' : '') + '</div>' +
               '<span class="stock-tag">' + escapeHtml(stock.tag) + '</span></div>' +
               '<div class="stock-badges">' +
