@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "涨停天梯复盘报告入口模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "涨停天梯应用入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "涨停天梯"
+    },
+    {
+      "name": "internet_permission_reason",
+      "value": "用于按需获取个股日K线与均线数据"
+    }
+  ]
+}

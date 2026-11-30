@@ -76,6 +76,13 @@
       letter-spacing: 0.04em;
     }
 
+    .brand-text {
+      font-size: 28px;
+      line-height: 42px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
     .brand-mark {
       width: 42px;
       height: 42px;
@@ -173,7 +180,9 @@
       font-weight: 800;
     }
 
-    h1 span { color: var(--red); }
+    h1 span { color: var(--ink); }
+    h1 .title-red, .brand-text .title-red { color: var(--red); }
+    html[data-native="1"] h1 { font-size: 38px; line-height: 1; }
 
     .subtitle {
       margin: 0;
@@ -226,6 +235,8 @@
     .turnover { color: var(--ink-soft); font-size: 12px; }
     .turnover b { color: var(--gold); font-size: 15px; margin: 0 4px; }
     .turnover span { color: var(--green); font-weight: 700; }
+    .turnover .delta-up { color: var(--red) !important; font-weight: 800; }
+    .turnover .delta-down { color: var(--green) !important; font-weight: 800; }
 
     .index-grid {
       display: grid;
@@ -291,6 +302,53 @@
     .bar-fill.down { background: linear-gradient(180deg, #1f7a55, #35a06f); }
     .bar-fill.limitDown { background: linear-gradient(180deg, #155e40, #1f7a55); }
     .bar-label { margin-top: 8px; font-size: 10px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
+
+    html[data-native="1"] .shell { padding-top: 0; padding-bottom: 0; }
+    html[data-native="1"] .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      margin-top: 0;
+      padding-top: 0;
+      padding-bottom: 8px;
+      background: var(--paper);
+    }
+
+    html[data-native="1"] .market-head {
+      flex-direction: column;
+      align-items: stretch;
+      flex-wrap: nowrap;
+      gap: 2px;
+    }
+    html[data-native="1"] .market-head h2 { font-size: 16px; white-space: nowrap; }
+    html[data-native="1"] .turnover {
+      display: block;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 11px;
+    }
+
+    html[data-native="1"] .breadth-note { display: none; }
+    html[data-native="1"] .bar-chart {
+      gap: 3px;
+      height: 104px;
+      padding-top: 10px;
+      padding-bottom: 2px;
+      overflow-x: hidden;
+    }
+    html[data-native="1"] .bar-item {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    html[data-native="1"] .bar-fill {
+      width: 42%;
+      max-width: 22px;
+      border-radius: 5px 5px 2px 2px;
+    }
+    html[data-native="1"] .bar-count { font-size: 10px; margin-bottom: 4px; }
+    html[data-native="1"] .bar-label { margin-top: 5px; font-size: 9px; }
 
     .ratio-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
     .ratio-track { flex: 1; height: 12px; border-radius: 999px; overflow: hidden; display: flex; background: #e9e0d4; }
@@ -377,17 +435,24 @@
       inset: 0;
       z-index: 20;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: center;
       padding: 20px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       background: rgba(36, 27, 26, 0.42);
       backdrop-filter: blur(3px);
     }
 
     .archive-modal {
       width: min(540px, 100%);
-      max-height: 82vh;
-      overflow: auto;
+      margin: auto;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       padding: 22px;
       border-radius: 22px;
       border: 1px solid var(--line);
@@ -413,6 +478,9 @@
 
     .modal-desc { margin-top: 8px; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
 
+    .archive-view-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .archive-view-head h2 { margin: 0; font-size: 18px; font-weight: 800; }
+
     .archive-list { display: grid; gap: 8px; margin-top: 16px; }
 
     .archive-item {
@@ -432,10 +500,24 @@
     .archive-item-date { font-size: 15px; font-weight: 800; }
     .archive-item-meta { margin-top: 4px; color: var(--ink-soft); font-size: 11px; }
 
+    html[data-native="1"] .modal-mask {
+      align-items: flex-start;
+      padding: 20px;
+    }
+    html[data-native="1"] .archive-modal,
+    html[data-native="1"] .kline-modal {
+      margin: auto;
+      max-height: calc(100vh - 40px);
+    }
+
     .kline-modal {
       width: min(820px, 100%);
-      max-height: 86vh;
-      overflow: auto;
+      margin: auto;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       padding: clamp(16px, 2.4vw, 24px);
       border-radius: 22px;
       border: 1px solid var(--line);
@@ -486,6 +568,9 @@
     }
 
     .modal-foot .btn.ghost { background: transparent; }
+
+    html[data-native="1"] .toolbar { display: none; }
+    html[data-native="1"] #archiveBtn { display: none; }
 
     .toolbar {
       display: flex;
@@ -751,7 +836,15 @@
 
     .stock-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .stock-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-    .stock-name { font-size: 17px; font-weight: 800; letter-spacing: 0.02em; }
+    .stock-name { font-size: 17px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
+    .stock-name.name-2line {
+      display: inline-block;
+      width: 2.2em;
+      text-align: center;
+      white-space: normal;
+      line-height: 1.06;
+      vertical-align: middle;
+    }
     .stock-code { font-size: 10px; color: var(--ink-soft); font-weight: 600; }
     .stock-tag { font-size: 11px; color: var(--red); font-weight: 700; white-space: nowrap; }
     .stock-meta { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -817,6 +910,22 @@
 
     .footer .disclaimer { margin-top: 8px; color: #9b8c83; }
 
+    .home-disclaimer { display: none; }
+    .home-disclaimer[hidden] { display: none !important; }
+    html[data-native="1"] .home-disclaimer {
+      display: block;
+      margin: 0 var(--page-pad);
+      padding: 6px 12px;
+      border-top: 1px solid var(--line);
+      border-radius: 0 0 14px 14px;
+      background: var(--card);
+      color: #9b8c83;
+      font-size: 11px;
+      line-height: 1.7;
+      text-align: center;
+    }
+
+
     @media (max-width: 760px) {
       .hero { grid-template-columns: 1fr; }
       .date-block { text-align: left; }
@@ -835,6 +944,7 @@
       .shell { padding-bottom: calc(clamp(32px, 5vw, 56px) + env(safe-area-inset-bottom)); }
       .brand-text small { display: none; }
       .brand-mark { width: 38px; height: 38px; }
+      .brand-text { font-size: 24px; line-height: 38px; }
       .top-actions { margin-left: auto; }
       .btn { padding: 8px 12px; font-size: 12px; }
 
@@ -897,6 +1007,12 @@
       .footer { padding-bottom: calc(22px + env(safe-area-inset-bottom)); font-size: 10px; }
     }
 
+    html[data-native="1"] .footer {
+      padding: 6px var(--page-pad);
+      font-size: 11px;
+    }
+    html[data-native="1"] .footer .disclaimer { margin-top: 0; }
+
     @media print {
       body { background: #fff; }
       body::before, .topbar, .toolbar, .modal-mask { display: none !important; }
@@ -913,7 +1029,7 @@
       <div class="brand">
         <div class="brand-mark">LT</div>
         <div class="brand-text">
-          涨停天梯
+          <span class="title-red">涨停</span><span>天梯</span>
           <small>LIMIT-UP LADDER</small>
         </div>
       </div>
@@ -926,7 +1042,7 @@
       <section class="hero">
         <div>
           <div class="eyebrow">短线资讯 · 每日复盘</div>
-          <h1 id="heroTitle">涨停<span>梯队</span></h1>
+          <h1 id="heroTitle"><span class="title-red">涨停</span><span>梯队</span></h1>
           <p class="subtitle" id="heroSubtitle">连板高度 · 题材分布 · 晋级结构</p>
         </div>
         <div class="date-block">
@@ -937,13 +1053,15 @@
 
       <section class="market-wrap" id="market"></section>
 
-      <div class="metric-block">
+      <div class="metric-block" id="statsBlock">
         <section class="stats" id="stats"></section>
       </div>
 
-      <div class="metric-block">
+      <div class="metric-block" id="promotionBlock">
         <section class="promotion" id="promotion"></section>
       </div>
+
+      <div class="home-disclaimer" id="homeDisclaimer" hidden>仅供复盘记录，不构成投资建议。市场有风险，决策需谨慎。</div>
 
       <section class="toolbar">
         <div class="seg" role="group" aria-label="视图切换">
@@ -993,10 +1111,26 @@
     </div>
   </div>
 
-  <script src="data.js"></script>
   <script>
     (function () {
+      var v = location.search.match(/[?&]v=([^&]+)/);
+      var sc = location.search.match(/[?&]sharecode=([^&]+)/);
+      var q = [];
+      if (sc) q.push('sharecode=' + encodeURIComponent(sc[1]));
+      if (v) q.push('v=' + encodeURIComponent(v[1]));
+      document.write('<script src="data.js' + (q.length ? '?' + q.join('&') : '') + '"><\/script>');
+    })();
+  </script>
+  <script src="cloud-config.js"></script>
+  <script>
+    window.startLadderApp = function () {
       "use strict";
+
+      try {
+        if (new URLSearchParams(window.location.search).get("native") === "1") {
+          document.documentElement.dataset.native = "1";
+        }
+      } catch (error) {}
 
       var todayData = window.LADDER_DATA;
       var data = todayData;
@@ -1005,7 +1139,8 @@
         return;
       }
 
-      var state = { view: "ladder", query: "", level: "all" };
+      var isNativeApp = document.documentElement.dataset.native === "1";
+      var state = { view: isNativeApp ? "home" : "ladder", query: "", level: "all" };
       var content = document.getElementById("content");
       var chips = document.getElementById("chips");
       var archiveModal = document.getElementById("archiveModal");
@@ -1014,6 +1149,9 @@
       var market = document.getElementById("market");
       var promotion = document.getElementById("promotion");
       var klineModal = document.getElementById("klineModal");
+      window.isLimitUpModalOpen = function () {
+        return !archiveModal.hidden || !klineModal.hidden;
+      };
       var klineTitle = document.getElementById("klineTitle");
       var klineMeta = document.getElementById("klineMeta");
       var klineCanvas = document.getElementById("klineCanvas");
@@ -1060,7 +1198,7 @@
       function applyUrlState() {
         var params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
         var view = params.get("view");
-        if (view === "ladder" || view === "table" || view === "theme") state.view = view;
+        if (view === "home" || view === "ladder" || view === "table" || view === "theme" || view === "archive") state.view = view;
         var level = params.get("level");
         if (level && (level === "all" || /^\d+$/.test(level))) state.level = level;
         var date = params.get("date");
@@ -1092,6 +1230,28 @@
         archiveDesc.textContent = "当前展示：" + data.meta.date + "。所有历史数据均保存在项目 data.js 中。";
       }
 
+      function renderArchiveView() {
+        var list = historyList().slice().sort(function (a, b) {
+          return b.meta.date.localeCompare(a.meta.date);
+        });
+        var items = list.map(function (snapshot) {
+          var date = snapshot.meta.date;
+          return '<button type="button" class="archive-item' + (date === data.meta.date ? " active" : "") +
+            '" data-date="' + escapeHtml(date) + '">' +
+            '<div class="archive-item-date">' + escapeHtml(date) + '</div>' +
+            '<div class="archive-item-meta">' + stockCount(snapshot) + ' 只 · 项目内归档</div>' +
+          '</button>';
+        }).join("");
+        return '<section class="archive-view">' +
+          '<div class="archive-view-head">' +
+            '<h2>历史归档</h2>' +
+            '<button type="button" class="btn primary archive-latest">返回当前榜单</button>' +
+          '</div>' +
+          '<p class="modal-desc">当前展示：' + escapeHtml(data.meta.date) + '。点击某天记录查看当天榜单。</p>' +
+          '<div class="archive-list">' + (items || '<div class="empty">暂无归档记录</div>') + '</div>' +
+        '</section>';
+      }
+
       function closeArchiveModal() {
         archiveModal.hidden = true;
       }
@@ -1109,6 +1269,7 @@
         }
         state.level = "all";
         state.query = "";
+        state.view = "home";
         closeArchiveModal();
         renderHead();
         renderMarket();
@@ -1127,7 +1288,8 @@
         }
         market.hidden = false;
 
-        var indexCards = m.indices.map(function (item) {
+        var indices = m.indices.slice();
+        var indexCards = indices.map(function (item) {
           var stroke = item.tone === "down" ? "#1f7a55" : "#c62828";
           return '<article class="index-card">' +
             '<div class="index-name">' + escapeHtml(item.name) + '</div>' +
@@ -1155,11 +1317,16 @@
         var total = breadth.up + breadth.flat + breadth.down || 1;
         var upPct = (breadth.up / total * 100).toFixed(1);
         var downPct = (breadth.down / total * 100).toFixed(1);
+        var deltaText = String(m.turnoverDelta || "");
+        var labelMatch = deltaText.match(/^(较昨日|较上个交易日|较上一交易日)\s*/);
+        var deltaLabel = labelMatch ? "较昨日 " : "";
+        var deltaAmount = labelMatch ? deltaText.slice(labelMatch[0].length) : deltaText;
+        var deltaClass = /^[-−]/.test(deltaAmount) ? "delta-down" : "delta-up";
 
         market.innerHTML =
           '<div class="market-head">' +
             '<h2>市场概况</h2>' +
-            '<div class="turnover">总成交额 <b>' + escapeHtml(m.turnover) + '</b> ' + escapeHtml(m.turnoverDelta) +
+            '<div class="turnover">总成交额 <b>' + escapeHtml(m.turnover) + '</b> ' + escapeHtml(deltaLabel) + '<span class="' + deltaClass + '">' + escapeHtml(deltaAmount) + '</span>' +
               ' · 上涨占比 <b>' + escapeHtml(m.upRatio) + '</b></div>' +
           '</div>' +
           '<div class="index-grid">' + indexCards + '</div>' +
@@ -1747,7 +1914,6 @@
 
       function renderHead() {
         document.title = data.meta.title + " · " + data.meta.date;
-        document.getElementById("heroTitle").innerHTML = escapeHtml(data.meta.title.slice(0, 2)) + '<span>' + escapeHtml(data.meta.title.slice(2)) + '</span>';
         document.getElementById("heroDate").textContent = data.meta.date;
         document.getElementById("heroWeekday").textContent = data.meta.weekday + " · 收盘后整理";
         document.getElementById("heroSubtitle").textContent = data.reference || "连板高度 · 题材分布 · 晋级结构";
@@ -1803,8 +1969,12 @@
         return '<div class="ladder">' + tiers.map(function (tier) {
           var cards = tier.stocks.map(function (stock) {
             var boardClass = stock.boardType === "一字板" ? "one" : (stock.boardType === "T字板" ? "t" : "");
+            var nameText = String(stock.name || "");
+            var nameHtml = nameText.length === 4
+              ? '<span class="stock-name name-2line">' + escapeHtml(nameText.slice(0, 2)) + '<br>' + escapeHtml(nameText.slice(2)) + '</span>'
+              : '<span class="stock-name">' + escapeHtml(nameText) + '</span>';
             return '<article class="stock" data-code="' + escapeHtml(stock.code || "") + '" data-name="' + escapeHtml(stock.name || "") + '" data-tag="' + escapeHtml(stock.tag || "") + '">' +
-              '<div class="stock-top"><div class="stock-title"><span class="stock-name">' + escapeHtml(stock.name) + '</span>' +
+              '<div class="stock-top"><div class="stock-title">' + nameHtml +
               (stock.code ? '<span class="stock-code">' + escapeHtml(stock.code) + '</span>' : '') + '</div>' +
               '<span class="stock-tag">' + escapeHtml(stock.tag) + '</span></div>' +
               '<div class="stock-badges">' +
@@ -1843,12 +2013,44 @@
           '</tr></thead><tbody>' + rows + '</tbody></table></div>';
       }
 
+      function renderViewTitle() {
+        var prefixes = { home: "首页", ladder: "梯队", table: "清单", theme: "题材", archive: "归档" };
+        var prefix = prefixes[state.view] || "涨停";
+        var suffix = (state.view === "home" || state.view === "archive") ? "" : "视图";
+        document.getElementById("heroTitle").innerHTML =
+          '<span class="title-red">' + escapeHtml(prefix) + '</span>' +
+          (suffix ? '<span>' + escapeHtml(suffix) + '</span>' : "");
+      }
+
       function render() {
-        if (state.view === "theme") {
-          content.innerHTML = renderTheme();
+        renderViewTitle();
+        if (state.view === "home") {
+          content.innerHTML = "";
+          content.hidden = true;
+          chips.hidden = true;
+          market.hidden = false;
+          promotion.hidden = false;
+          document.getElementById("statsBlock").hidden = false;
+          document.getElementById("promotionBlock").hidden = false;
+          document.getElementById("homeDisclaimer").hidden = false;
+          document.getElementById("footer").hidden = true;
         } else {
-          var tiers = filteredTiers();
-          content.innerHTML = state.view === "table" ? renderTable(tiers) : renderLadder(tiers);
+          content.hidden = false;
+          chips.hidden = state.view === "archive";
+          market.hidden = true;
+          promotion.hidden = true;
+          document.getElementById("statsBlock").hidden = true;
+          document.getElementById("promotionBlock").hidden = true;
+          document.getElementById("homeDisclaimer").hidden = true;
+          document.getElementById("footer").hidden = state.view === "archive";
+          if (state.view === "archive") {
+            content.innerHTML = renderArchiveView();
+          } else if (state.view === "theme") {
+            content.innerHTML = renderTheme();
+          } else {
+            var tiers = filteredTiers();
+            content.innerHTML = state.view === "table" ? renderTable(tiers) : renderLadder(tiers);
+          }
         }
         Array.prototype.forEach.call(chips.querySelectorAll(".chip"), function (chip) {
           chip.classList.toggle("active", chip.getAttribute("data-level") === state.level);
@@ -1879,8 +2081,10 @@
       });
 
       document.getElementById("archiveBtn").addEventListener("click", function () {
-        renderArchiveModal();
-        archiveModal.hidden = false;
+        state.view = "archive";
+        closeArchiveModal();
+        render();
+        writeUrlState();
       });
 
       document.getElementById("archiveClose").addEventListener("click", closeArchiveModal);
@@ -1901,6 +2105,16 @@
       });
 
       content.addEventListener("click", function (event) {
+        var latest = event.target.closest(".archive-latest");
+        if (latest) {
+          openArchive("__latest__");
+          return;
+        }
+        var archiveItem = event.target.closest(".archive-item[data-date]");
+        if (archiveItem) {
+          openArchive(archiveItem.getAttribute("data-date"));
+          return;
+        }
         var card = event.target.closest(".stock[data-code]");
         if (!card || !card.getAttribute("data-code")) return;
         openKlineModal({
@@ -1971,6 +2185,16 @@
         if (!klineModal.hidden && currentKlineRows.length) drawKline(currentKlineRows);
       });
 
+      if (isNativeApp) {
+        try {
+          history.replaceState(null, "", location.pathname + location.search + "#view=home");
+        } catch (error) {}
+        state.view = "home";
+        archiveModal.hidden = true;
+        klineModal.hidden = true;
+        window.scrollTo(0, 0);
+      }
+
       applyUrlState();
       renderHead();
       renderMarket();
@@ -1978,6 +2202,81 @@
       renderFooter();
       render();
       writeUrlState();
+
+      window.addEventListener("hashchange", function () {
+        applyUrlState();
+        render();
+        window.scrollTo(0, 0);
+      });
+    };
+
+    (function bootstrapLadderApp() {
+      function applyCachedCloudPayload() {
+        try {
+          var cached = sessionStorage.getItem("LADDER_CLOUD_PAYLOAD");
+          if (!cached) return;
+          var payload = JSON.parse(cached);
+          if (payload && payload.current && Array.isArray(payload.current.tiers)) {
+            window.LADDER_DATA = payload.current;
+            if (Array.isArray(payload.history)) window.LADDER_HISTORY = payload.history;
+            window.LADDER_CLOUD_LOADED = true;
+          }
+          sessionStorage.removeItem("LADDER_CLOUD_PAYLOAD");
+        } catch (error) {}
+      }
+
+      function loadCloudSdk(callback) {
+        if (window.WorkBuddyCloud) {
+          callback();
+          return;
+        }
+        var done = false;
+        var finish = function () {
+          if (done) return;
+          done = true;
+          callback();
+        };
+        var script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js";
+        script.async = true;
+        script.onload = finish;
+        script.onerror = finish;
+        document.head.appendChild(script);
+        setTimeout(finish, 3500);
+      }
+
+      function syncCloudData() {
+        if (!window.WorkBuddyCloud || !window.WORKBUDDY_CLOUD_CONFIG) return;
+        var config = window.WORKBUDDY_CLOUD_CONFIG;
+        var cloud = window.WorkBuddyCloud.createWorkBuddyCloud({
+          endpoint: config.endpoint,
+          publishableKey: config.publishableKey
+        });
+        cloud.database
+          .from("daily_reports")
+          .select("report_date,payload")
+          .order("report_date", { ascending: false })
+          .limit(1)
+          .then(function (result) {
+            if (result.error || !result.data || !result.data.length) return;
+            var payload = result.data[0].payload;
+            if (!payload || !payload.current || !Array.isArray(payload.current.tiers)) return;
+            var cloudDate = String(result.data[0].report_date || "").slice(0, 10);
+            var localDate = String((window.LADDER_DATA && window.LADDER_DATA.meta && window.LADDER_DATA.meta.date) || "");
+            if (cloudDate && cloudDate > localDate) {
+              sessionStorage.setItem("LADDER_CLOUD_PAYLOAD", JSON.stringify(payload));
+              window.location.reload();
+            }
+          })
+          .catch(function () {});
+      }
+
+      applyCachedCloudPayload();
+      window.startLadderApp();
+
+      if (window.location.protocol === "https:" || window.location.protocol === "http:") {
+        loadCloudSdk(syncCloudData);
+      }
     })();
   </script>
 </body>

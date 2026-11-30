@@ -38,7 +38,7 @@ THS = (
     "&filter=HS,GEM2STAR&order_field=330324&order_type=0&date={date}"
 )
 DABANKE = "https://www.dabanke.com/fpb.html?date={date}"
-TENCENT_KLINE = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={code},day,2026-10-15,{date},60,qfq"
+TENCENT_KLINE = "https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param={code},day,2026-10-15,{date},60"
 
 INDEX_NAMES = {
     "sh000001": "上证指数",
@@ -134,6 +134,17 @@ def dabanke_data(day):
     turnover_match = re.search(r"沪深北成交额</dt><dd>([^<]+)</dd><small>([^<]+)</small>", html)
     turnover = turnover_match.group(1).strip() if turnover_match else "—"
     delta = turnover_match.group(2).strip() if turnover_match else "—"
+    # 打板客给的是百分比（如"较上个交易日 -14.3%"），统一换算成"较昨日 ±XXX亿"
+    pct = re.search(r"([-+−]?)([\d.]+)%", delta)
+    if pct:
+        sign = -1 if pct.group(1) in ("-", "−") else 1
+        rate = float(pct.group(2)) / 100
+        tv = re.search(r"([\d.]+)万亿", turnover)
+        if tv:
+            cur = float(tv.group(1)) * 10000
+            prev = cur / (1 + sign * rate)
+            diff = round(cur - prev)
+            delta = "较昨日 %s%d亿" % ("+" if diff >= 0 else "-", abs(diff))
     return bars, promotion, (seal.group(1) + "%") if seal else "—", turnover, delta
 
 

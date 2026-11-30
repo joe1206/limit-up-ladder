@@ -127,7 +127,7 @@ def make_icns(pngs):
 
 def main():
     os.makedirs(ASSETS, exist_ok=True)
-    sizes = [16, 32, 48, 64, 128, 256, 512]
+    sizes = [16, 32, 48, 64, 128, 256, 512, 1024]
     pngs = {}
     for size in sizes:
         data = make_png(size)

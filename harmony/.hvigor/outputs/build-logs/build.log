@@ -1,0 +1,108 @@
+[2026-11-29T13:06:12.942] [DEBUG] debug-file - env: nodejsVersion=v22.23.4
+[2026-11-29T13:06:12.942] [DEBUG] debug-file - env: hvigor-config.json5 content = {
+  modelVersion: '6.0.0',
+  dependencies: {},
+  execution: {
+    analyze: 'normal',
+    daemon: true,
+    incremental: true,
+    parallel: true,
+    typeCheck: false,
+    optimizationStrategy: 'memory'
+  },
+  logging: { level: 'info' },
+  debugging: { stacktrace: true },
+  properties: { 'ohos.pack.compressLevel': 'fast' }
+}
+[2026-11-29T13:06:12.952] [DEBUG] debug-file - begin to create new key files
+[2026-11-29T13:06:12.983] [DEBUG] debug-file - env: daemon=true
+[2026-11-29T13:06:13.367] [DEBUG] debug-file - hvigor java daemon: Starting java daemon. jvmXmxValue=512m, jarPath=/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor/lib/hvigor-java-daemon.jar
+[2026-11-29T13:06:13.367] [DEBUG] debug-file - hvigor java daemon: Read cache file, 
+    port=undefined, pid=undefined, sessionId exists=false
+[2026-11-29T13:06:13.559] [DEBUG] debug-file - session manager: set active socket. socketId=xmGacbtikqNevl_8AAAB
+[2026-11-29T13:06:13.367] [DEBUG] debug-file - hvigor java daemon: Killing existing java daemon by grep
+[2026-11-29T13:06:13.495] [WARN] debug-file - /bin/sh: /bin/ps: Operation not permitted
+
+[2026-11-29T13:06:13.495] [DEBUG] debug-file - hvigor java daemon: No valid cache info, will start new daemon
+[2026-11-29T13:06:13.505] [DEBUG] debug-file - java daemon started at port 45050 pid 30089
+[2026-11-29T13:06:13.530] [DEBUG] debug-file - javaProcess on stderr
+[2026-11-29T13:06:13.530] [DEBUG] debug-file - java daemon exit code:1 signal:null
+[2026-11-29T13:06:13.970] [DEBUG] debug-file - watch worker: worker id should be larger than 0. Nothing will be sent to any worker thread.
+[2026-11-29T13:06:13.973] [DEBUG] debug-file - Since there is no instance or instance is terminated, create a new worker pool.
+[2026-11-29T13:06:13.974] [DEBUG] debug-file - Worker pool is initialized with config:  {
+  minPoolNum: 2,
+  maxPoolNum: undefined,
+  maxCoreSize: undefined,
+  cacheCapacity: undefined,
+  cacheTtl: undefined
+}
+[2026-11-29T13:06:13.974] [DEBUG] debug-file - Create  resident worker with id: 0.
+[2026-11-29T13:06:13.976] [DEBUG] debug-file - Create  resident worker with id: 1.
+[2026-11-29T13:06:13.979] [DEBUG] debug-file - Workers' log level updated to INFO
+[2026-11-29T13:06:13.985] [DEBUG] debug-file - Hvigor init with startParameters:{
+  hvigorfileTypeCheck: false,
+  parallelExecution: true,
+  incrementalExecution: true,
+  printStackTrace: true,
+  daemon: true,
+  analyze: 0,
+  logLevel: Level { level: 20000, levelStr: 'INFO', colour: 'green' },
+  optimizationStrategy: 'memory',
+  hotCompile: undefined,
+  hotReloadBuild: undefined,
+  customizedParam: undefined
+}
+[2026-11-29T13:06:13.986] [DEBUG] debug-file - Since current hvigor version 6.26.9 differs from last hvigor version 
+      undefined, delete file-cache.json and task-cache.json.
+[2026-11-29T13:06:13.986] [DEBUG] debug-file - Cache service initialization finished in 1 ms 
+[2026-11-29T13:06:13.987] [DEBUG] debug-file - hvigorfile, resolving /Users/joe/coding/done/天梯/harmony/hvigorfile.ts
+[2026-11-29T13:06:15.591] [DEBUG] debug-file - hvigorfile, require result:  { default: {} }
+[2026-11-29T13:06:15.591] [DEBUG] debug-file - hvigorfile, binding system plugins null
+[2026-11-29T13:06:15.591] [DEBUG] debug-file - Starting plugin build process
+[2026-11-29T13:06:15.591] [DEBUG] debug-file - App plugin prepare start...
+[2026-11-29T13:06:15.591] [DEBUG] debug-file - App plugin prepare end...
+[2026-11-29T13:06:15.591] [DEBUG] debug-file - App plugin creating...
+[2026-11-29T13:06:15.712] [DEBUG] debug-file - hvigor build process will be closed with an error.
+[2026-11-29T13:06:15.713] [ERROR] debug-file - [31m00306003 Specification Limit Violation
+[31mError Message: Invalid project path. Current path does not match: /Users/joe/coding/done/天梯/harmony
+[31m
+* Try the following:
+  > Please modify the project path to ensure that it only contains letters, digits, hyphens (-), underscores (_), periods (.), english parentheses (()), spaces, or the @ symbol
+[39m
+
+[31m* Try:
+> Run with --debug option to get more log output.
+
+[2026-11-29T13:06:15.714] [ERROR] debug-file - AdaptorError: [31m00306003 Specification Limit Violation
+[31mError Message: Invalid project path. Current path does not match: /Users/joe/coding/done/天梯/harmony
+[31m
+* Try the following:
+  > Please modify the project path to ensure that it only contains letters, digits, hyphens (-), underscores (_), periods (.), english parentheses (()), spaces, or the @ symbol
+[39m
+    at OhosLogger.printErrorExit (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor/src/base/log/hvigor-log.js:1:6525)
+    at ProjectInspection.projectPathInspection (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/src/tasks/inspection/project-inspection.js:1:583)
+    at ProjectInspection.doInspection (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/src/tasks/inspection/project-inspection.js:1:348)
+    at AppPlugin.doProjectInspection (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/src/plugin/common/abstract-project-plugin.js:1:1608)
+    at StageInitializationStrategy.createAppPlugin (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/src/plugin/strategy/stage-init-strategy.js:1:991)
+    at AppPluginBuilder.createPlugin (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/src/plugin/builder/app-plugin-builder.js:1:1672)
+    at AppPluginBuilder.build (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/src/plugin/builder/abstract-plugin-builder.js:1:756)
+    at PluginFactory.getAppPlugin (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/src/plugin/factory/plugin-factory.js:1:481)
+    at appTasks (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor-ohos-plugin/index.js:1:652)
+    at bindSystemPlugins (/Applications/DevEco-Studio.app/Contents/tools/hvigor/hvigor/src/base/internal/lifecycle/configuration.js:1:6590)
+[2026-11-29T13:06:15.714] [ERROR] debug-file - BUILD FAILED in 1 s 735 ms 
+[2026-11-29T13:06:15.731] [DEBUG] debug-file - Cleanup worker 0.
+[2026-11-29T13:06:15.731] [DEBUG] debug-file - Cleanup worker 1.
+[2026-11-29T13:06:15.740] [DEBUG] debug-file - hvigor build process will be closed.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - worker[1] exits with exit code 1.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - worker[0] exits with exit code 1.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - Worker 1 has been cleaned up.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - Current idle worker size: 0.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - Current resident worker size: 0.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - Worker 0 has been cleaned up.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - Current idle worker size: 0.
+[2026-11-29T13:06:15.741] [DEBUG] debug-file - Current resident worker size: 0.
+[2026-11-29T13:06:15.746] [DEBUG] debug-file - session manager: send message to worker process. WorkerThreadId: 0, data: {"type":"hvigor_failed","reason":"Server has disconnected."}
+[2026-11-29T13:06:15.747] [DEBUG] debug-file - session manager: send message to worker process. WorkerThreadId: 0, data: {"type":"CloseWatch","reason":"Server has disconnected."}
+[2026-11-29T13:06:15.746] [DEBUG] debug-file - watch worker: worker id should be larger than 0. Nothing will be sent to any worker thread.
+[2026-11-29T13:06:15.746] [DEBUG] debug-file - ABORT_WORK sent to workers.
+[2026-11-29T13:06:15.747] [DEBUG] debug-file - watch worker: worker id should be larger than 0. Nothing will be sent to any worker thread.
