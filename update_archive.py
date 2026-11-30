@@ -21,10 +21,12 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "data.js")
+NOTICE_FILE = os.path.join(BASE_DIR, "notice.json")
 UA = {"User-Agent": "Mozilla/5.0"}
 
 EASTMONEY = (
@@ -435,11 +437,20 @@ def main():
     history.append(new_day)
     history.sort(key=lambda h: h["meta"]["date"])
     write_data(history)
-    print("已归档 %s：%d 只，%d 个梯队，写入 %s" % (
+    # 轻量通知标记：App 启动时读取，发现日期变化即弹本地通知
+    notice = {
+        "date": new_day["meta"]["date"],
+        "count": sum(len(t["stocks"]) for t in new_day["tiers"]),
+        "ts": int(time.time())
+    }
+    with open(NOTICE_FILE, "w", encoding="utf-8") as fh:
+        json.dump(notice, fh, ensure_ascii=False)
+    print("已归档 %s：%d 只，%d 个梯队，写入 %s；通知标记 %s" % (
         day,
         sum(len(t["stocks"]) for t in new_day["tiers"]),
         len(new_day["tiers"]),
-        DATA_FILE
+        DATA_FILE,
+        NOTICE_FILE
     ))
 
 

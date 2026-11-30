@@ -11,7 +11,7 @@ RAWFILE = HERE / "entry" / "src" / "main" / "resources" / "rawfile"
 
 RAWFILE.mkdir(parents=True, exist_ok=True)
 
-for name in ("index.html", "data.js", "cloud-config.js", "favicon.ico"):
+for name in ("index.html", "data.js", "notice.json", "cloud-config.js", "favicon.ico"):
     source = WEB_ROOT / name
     if source.exists():
         shutil.copy2(source, RAWFILE / name)
