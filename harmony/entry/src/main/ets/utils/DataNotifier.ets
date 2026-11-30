@@ -63,6 +63,15 @@ export class DataNotifier {
     }
   }
 
+  /** 将 2026-11-30 转为 2026年11月30日 */
+  private static toChineseDate(date: string): string {
+    const parts = date.split('-');
+    if (parts.length === 3) {
+      return `${parts[0]}年${Number(parts[1])}月${Number(parts[2])}日`;
+    }
+    return date;
+  }
+
   private static async publish(context: common.UIAbilityContext, date: string, count: number): Promise<void> {
     try {
       const enabled = notificationManager.isNotificationEnabledSync();
@@ -71,13 +80,14 @@ export class DataNotifier {
         await notificationManager.requestEnableNotification(context);
       }
 
+      const cnDate = DataNotifier.toChineseDate(date);
       const request: notificationManager.NotificationRequest = {
         id: DataNotifier.NOTICE_ID,
         content: {
           notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
           normal: {
-            title: '涨停天梯 · 今日数据已推送',
-            text: `${date} 归档完成，共 ${count} 只涨停股，点击查看`,
+            title: `涨停天梯 · ${cnDate}数据已推送`,
+            text: `${cnDate} 归档完成，共 ${count} 只涨停股，点击查看`,
             additionalText: '涨停天梯'
           }
         },
