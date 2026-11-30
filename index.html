@@ -1020,10 +1020,63 @@
       .poster { border: 0; box-shadow: none; border-radius: 0; }
       .tier { break-inside: avoid; }
       .stock { break-inside: avoid; }
+      .update-banner { display: none !important; }
+    }
+
+    /* 数据更新横幅（App 内可见） */
+    .update-banner {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-140%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: min(92vw, 460px);
+      padding: 12px 16px;
+      border: 1px solid #e6b8b8;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #fff7f7 0%, #fffdf9 100%);
+      box-shadow: 0 12px 36px rgba(120, 30, 30, 0.18);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.45;
+      opacity: 0;
+      transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .35s ease;
+    }
+    .update-banner.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .update-banner .ub-icon {
+      flex: 0 0 auto;
+      width: 30px; height: 30px;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      background: var(--red);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .update-banner .ub-body { flex: 1 1 auto; min-width: 0; }
+    .update-banner .ub-title { font-weight: 700; color: var(--red-deep); }
+    .update-banner .ub-sub { color: var(--ink-soft); font-size: 12px; margin-top: 2px; }
+    .update-banner .ub-close {
+      flex: 0 0 auto;
+      border: 0; background: transparent;
+      color: var(--ink-soft);
+      font-size: 20px; line-height: 1;
+      padding: 2px 6px; cursor: pointer;
     }
   </style>
 </head>
 <body>
+  <div class="update-banner" id="updateBanner" role="status" aria-live="polite">
+    <div class="ub-icon">✓</div>
+    <div class="ub-body">
+      <div class="ub-title" id="ubTitle">今日数据已推送</div>
+      <div class="ub-sub" id="ubSub"></div>
+    </div>
+    <button class="ub-close" id="ubClose" type="button" aria-label="关闭">×</button>
+  </div>
   <div class="shell">
     <header class="topbar">
       <div class="brand">
@@ -2285,6 +2338,47 @@
       if (window.location.protocol === "https:" || window.location.protocol === "http:") {
         loadCloudSdk(syncCloudData);
       }
+    })();
+
+    // App 内数据更新横幅：读取云端 notice.json，日期变化则弹出
+    (function () {
+      var KEY = "ladder_last_banner_date";
+      var v = (location.search.match(/[?&]v=([^&]+)/) || [])[1] || "";
+      var sc = (location.search.match(/[?&]sharecode=([^&]+)/) || [])[1] || "";
+      var qs = [];
+      if (sc) qs.push("sharecode=" + encodeURIComponent(sc));
+      if (v) qs.push("v=" + encodeURIComponent(v));
+      var url = "notice.json" + (qs.length ? "?" + qs.join("&") : "");
+
+      function cnDate(s) {
+        var p = String(s || "").split("-");
+        return p.length === 3 ? p[0] + "年" + (+p[1]) + "月" + (+p[2]) + "日" : s;
+      }
+      function show(date, count) {
+        var el = document.getElementById("updateBanner");
+        if (!el) return;
+        var d = cnDate(date);
+        document.getElementById("ubTitle").textContent = d + " 数据已推送";
+        document.getElementById("ubSub").textContent = "归档完成 · 共 " + (count || 0) + " 只涨停股";
+        el.classList.add("show");
+        var hide = function () { el.classList.remove("show"); };
+        document.getElementById("ubClose").onclick = hide;
+        setTimeout(hide, 8000);
+      }
+
+      try {
+        var last = localStorage.getItem(KEY) || "";
+        fetch(url, { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (info) {
+            if (!info || !info.date) return;
+            if (info.date !== last) {
+              show(info.date, info.count);
+              localStorage.setItem(KEY, info.date);
+            }
+          })
+          .catch(function () {});
+      } catch (error) {}
     })();
   </script>
 </body>
