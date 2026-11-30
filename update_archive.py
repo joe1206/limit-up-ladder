@@ -48,7 +48,10 @@ INDEX_NAMES = {
     "sh000688": "科创50",
     "sz399006": "创业板指",
     "sh000300": "沪深300",
+    "bj899050": "北证50",
 }
+# 腾讯日K对北证50只返回当日一行，无法算涨跌幅/走势；改用新浪30日历史K线
+SINA_KLINE = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol={code}&scale=240&ma=no&datalen=30"
 
 SOURCES = [
     {"label": "腾讯新闻 · 每日涨跌停股分析 / 焦点复盘 / 连板股分析", "url": "https://news.qq.com/"},
@@ -276,19 +279,32 @@ def promotion_from_history(tiers, old_history):
 
 def tencent_indices(day):
     indices = []
-    tz = datetime.timezone(datetime.timedelta(hours=8))
-    del tz
     for code, name in INDEX_NAMES.items():
-        data = get_json(TENCENT_KLINE.format(code=code, date=day)).get("data") or {}
-        rows = (data.get(code) or {}).get("day") or []
-        idx = next((i for i, row in enumerate(rows) if row[0] == day), None)
-        if idx is None:
+        closes = []
+        close = None
+        if code == "bj899050":
+            # 北证50：新浪30日历史K线（腾讯日K仅返回当日一行，无法算涨跌与走势）
+            try:
+                raw = json.loads(get_text(SINA_KLINE.format(code=code)))
+                rows = raw if isinstance(raw, list) else []
+                idx = next((i for i, r in enumerate(rows) if r.get("day") == day), None)
+                if idx is not None:
+                    close = float(rows[idx]["close"])
+                    upto = [r for r in rows[:idx + 1] if float(r.get("day", "")[:4] or 0) <= int(day[:4])]
+                    closes = [float(r["close"]) for r in upto[-20:]]
+            except Exception:
+                close = None
+        else:
+            data = get_json(TENCENT_KLINE.format(code=code, date=day)).get("data") or {}
+            rows = (data.get(code) or {}).get("day") or []
+            idx = next((i for i, row in enumerate(rows) if row[0] == day), None)
+            if idx is not None:
+                close = float(rows[idx][2])
+                closes = [float(row[2]) for row in rows[max(0, idx - 19):idx + 1]]
+        if close is None or len(closes) < 2:
             continue
-        close = float(rows[idx][2])
-        prev = float(rows[idx - 1][2]) if idx > 0 else close
+        prev = closes[-2]
         change = (close - prev) / prev * 100 if prev else 0
-        subset = rows[max(0, idx - 19):idx + 1]
-        closes = [float(row[2]) for row in subset]
         lo, hi = min(closes), max(closes)
         span = hi - lo or 1
         spark = " ".join(
