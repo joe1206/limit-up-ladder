@@ -1021,7 +1021,31 @@
       .tier { break-inside: avoid; }
       .stock { break-inside: avoid; }
       .update-banner { display: none !important; }
+      .refresh-toast { display: none !important; }
     }
+
+    /* 手动刷新结果提示 */
+    .refresh-toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-140%);
+      z-index: 10000;
+      max-width: min(92vw, 460px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(62, 38, 30, 0.92);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.4;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform .4s cubic-bezier(.2, .8, .2, 1), opacity .3s ease;
+    }
+    .refresh-toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
     /* 数据更新横幅（App 内可见） */
     .update-banner {
@@ -1077,6 +1101,8 @@
     </div>
     <button class="ub-close" id="ubClose" type="button" aria-label="关闭">×</button>
   </div>
+
+  <div class="refresh-toast" id="refreshToast" role="status" aria-live="polite"></div>
   <div class="shell">
     <header class="topbar">
       <div class="brand">
@@ -1087,6 +1113,7 @@
         </div>
       </div>
       <div class="top-actions">
+        <button class="btn ghost" id="refreshBtn" type="button" title="重新拉取云端最新数据">↻ 刷新</button>
         <button class="btn primary" id="archiveBtn" type="button">归档</button>
       </div>
     </header>
@@ -2148,6 +2175,23 @@
         writeUrlState();
       });
 
+      // 强制刷新：保留 sharecode/native 鉴权参数，换新时间戳绕过 WebView 缓存重新拉取
+      document.getElementById("refreshBtn").addEventListener("click", function () {
+        var btn = this;
+        if (btn.disabled) return;
+        btn.disabled = true;
+        btn.textContent = "刷新中…";
+        try { sessionStorage.setItem("LADDER_MANUAL_REFRESH", "1"); } catch (e) {}
+        var href = window.location.href;
+        if (/^https?:/.test(href)) {
+          var u = new URL(href);
+          u.searchParams.set("v", String(Date.now()));
+          window.location.replace(u.toString());
+        } else {
+          window.location.reload();
+        }
+      });
+
       document.getElementById("archiveClose").addEventListener("click", closeArchiveModal);
       document.getElementById("archiveLatest").addEventListener("click", function () { openArchive("__latest__"); });
 
@@ -2338,6 +2382,21 @@
       if (window.location.protocol === "https:" || window.location.protocol === "http:") {
         loadCloudSdk(syncCloudData);
       }
+    })();
+
+    // 手动强制刷新后的结果提示
+    (function () {
+      var flag = false;
+      try { flag = sessionStorage.getItem("LADDER_MANUAL_REFRESH") === "1"; } catch (error) {}
+      if (!flag) return;
+      try { sessionStorage.removeItem("LADDER_MANUAL_REFRESH"); } catch (error) {}
+      var el = document.getElementById("refreshToast");
+      if (!el) return;
+      var d = String((window.LADDER_DATA && window.LADDER_DATA.meta && window.LADDER_DATA.meta.date) || "");
+      el.textContent = "已重新获取云端最新数据 · " + (d || "当前榜单") + " · " +
+        ((window.LADDER_HISTORY && window.LADDER_HISTORY.length) || 1) + " 个交易日";
+      el.classList.add("show");
+      setTimeout(function () { el.classList.remove("show"); }, 4000);
     })();
 
     // App 内数据更新横幅：读取云端 notice.json，日期变化则弹出
