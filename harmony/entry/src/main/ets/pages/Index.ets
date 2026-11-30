@@ -6,9 +6,14 @@ import { ImmersiveTabBar } from '../components/ImmersiveTabBar';
 @Component
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
-  private reportUrl: string =
+  private static readonly CLOUD_URL =
     'https://limit-up-ladder-32532.app.workbuddy.host/?sharecode=M77FH5XTIH&native=1&v=' + Date.now() + '#view=home';
+  private static readonly LOCAL_URL = 'resource://rawfile/index.html#view=home';
 
+  @State private reportUrl: string = Index.CLOUD_URL;
+  @State private usingOffline: boolean = false;
+  private fallbackDone: boolean = false;
+  private retryTimer: number = -1;
   @State private selectedTab: number = 0;
   @State private statusBarHeight: number = 0;
   @State private dockInset: number = 96;
@@ -28,6 +33,12 @@ struct Index {
     this.navTimer = setInterval(() => {
       this.syncTabFromWeb();
     }, 400);
+    // 超时兜底：8 秒内主文档未加载完成，降级到本地离线数据
+    this.retryTimer = setTimeout(() => {
+      if (!this.fallbackDone) {
+        this.fallbackToOffline('timeout');
+      }
+    }, 8000);
   }
 
   aboutToDisappear(): void {
@@ -35,6 +46,25 @@ struct Index {
       clearInterval(this.navTimer);
       this.navTimer = -1;
     }
+    if (this.retryTimer >= 0) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = -1;
+    }
+  }
+
+  /** 云端加载失败时降级到内置 rawfile，保证始终有数据 */
+  private fallbackToOffline(reason: string): void {
+    if (this.fallbackDone) {
+      return;
+    }
+    this.fallbackDone = true;
+    console.warn(`[LimitUpLadder] fallback to offline: ${reason}`);
+    if (this.retryTimer >= 0) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = -1;
+    }
+    this.usingOffline = true;
+    this.reportUrl = Index.LOCAL_URL;
   }
 
   private syncTabFromWeb(): void {
@@ -85,6 +115,15 @@ struct Index {
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
+        if (this.usingOffline) {
+          Text('离线模式 · 显示最近一次归档数据')
+            .fontSize(12)
+            .fontColor('#8e1b1b')
+            .backgroundColor('#fdecec')
+            .width('100%')
+            .textAlign(TextAlign.Center)
+            .padding({ top: 4, bottom: 4 })
+        }
         Web({
           src: this.reportUrl,
           controller: this.controller
@@ -97,7 +136,25 @@ struct Index {
           .onlineImageAccess(true)
           .imageAccess(true)
           .onPageEnd(() => {
+            // 页面加载成功，取消超时兜底
+            if (this.retryTimer >= 0) {
+              clearTimeout(this.retryTimer);
+              this.retryTimer = -1;
+            }
             this.controller.runJavaScript("window.scrollTo(0,0);");
+          })
+          .onHttpErrorReceive((event) => {
+            // 主文档 5xx（如 502）时降级到离线
+            const code = event.response.getResponseCode();
+            if (event.request.isMainFrame() && code >= 500) {
+              this.fallbackToOffline('http ' + code);
+            }
+          })
+          .onErrorReceive((event) => {
+            // 网络层错误（DNS/超时/连接失败）时降级到离线
+            if (event.request.isMainFrame()) {
+              this.fallbackToOffline('network error');
+            }
           })
       }
       .width('100%')
