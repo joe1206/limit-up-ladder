@@ -9,8 +9,9 @@
 数据源：
     东方财富涨停池：连板梯队与完整名单
     同花顺涨停池：当前炒作概念、板型、首封时间、N天M板
-    打板客复盘宝：涨跌分布与逐档晋级率
+    新浪财经：全市场涨跌分布、封板率、三市成交额（收盘准确值）
     腾讯行情历史日K：指数点位、涨跌幅与迷你走势
+    晋级率：由今/昨两日连板梯队推导
 """
 
 import collections
@@ -37,7 +38,6 @@ THS = (
     "?page={page}&limit=100&field=" + THS_FIELDS +
     "&filter=HS,GEM2STAR&order_field=330324&order_type=0&date={date}"
 )
-DABANKE = "https://www.dabanke.com/fpb.html?date={date}"
 TENCENT_KLINE = "https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param={code},day,2026-10-15,{date},60"
 
 INDEX_NAMES = {
@@ -47,6 +47,14 @@ INDEX_NAMES = {
     "sz399006": "创业板指",
     "sh000300": "沪深300",
 }
+
+SOURCES = [
+    {"label": "腾讯新闻 · 每日涨跌停股分析 / 焦点复盘 / 连板股分析", "url": "https://news.qq.com/"},
+    {"label": "腾讯行情 · 指数历史日K", "url": "https://web.ifzq.gtimg.cn/"},
+    {"label": "新浪财经 · 全市场涨跌分布 / 三市成交额（收盘准确值）", "url": "https://vip.stock.finance.sina.com.cn/"},
+    {"label": "东方财富 · 涨停池（连板数与完整名单）", "url": "https://push2ex.eastmoney.com/getTopicZTPool"},
+    {"label": "同花顺涨停池 · 当前炒作概念与N天M板", "url": "https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool"}
+]
 
 XUANXUE = {
     "2026-11-20": {"东方海洋": "玄学概念·东方字辈", "大东方": "玄学概念·东方字辈"},
@@ -88,6 +96,14 @@ def get_json(url):
     return json.loads(get_text(url))
 
 
+def get_sina(url):
+    """新浪接口需带 Referer，返回 GBK 解码文本。"""
+    headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://finance.sina.com.cn"}
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return resp.read().decode("gbk", "replace")
+
+
 def load_history():
     script = (
         "global.window={};require(" + json.dumps(DATA_FILE) + ");"
@@ -117,35 +133,143 @@ def ths_pool(compact):
     return out
 
 
-def dabanke_data(day):
-    html = get_text(DABANKE.format(date=day))
-    pairs = re.findall(r'class="short-pool-bar-label">([^<]+)</span>\s*<strong>([\d,]+)</strong>', html)
+def _limit_pct(code):
+    """按代码段返回涨停幅度，用于识别曾涨停/封住。"""
+    if code.startswith(("43", "83", "87", "92")):
+        return 0.30   # 北交所 30%
+    if code.startswith(("300", "301", "688", "689")):
+        return 0.20   # 创业板 / 科创板 20%
+    return 0.10       # 主板 10%（ST 5% 另判）
+
+
+def sina_all_stocks():
+    """分页拉取新浪全市场 A 股实时快照（收盘后为准确值）。"""
+    base = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+            "Market_Center.getHQNodeData?page=%d&num=100&sort=changepercent&asc=0&node=hs_a")
+    rows = []
+    for page in range(1, 61):
+        raw = get_sina(base % page)
+        arr = json.loads(raw)
+        if not arr:
+            break
+        rows.extend(arr)
+        if len(arr) < 100:
+            break
+    return rows
+
+
+def sina_turnover():
+    """新浪三市实时指数行情，返回沪深北成交额合计（元）与大盘日期。"""
+    txt = get_sina("https://hq.sinajs.cn/list=sh000001,sz399001,bj899050")
+    total = 0.0
+    for line in txt.strip().split("\n"):
+        m = re.search(r'hq_str_\w+="([^"]+)"', line)
+        if not m:
+            continue
+        f = m.group(1).split(",")
+        try:
+            total += float(f[9])  # 第10位为成交额（元）
+        except (ValueError, IndexError):
+            pass
+    return total
+
+
+def sina_market_data(day, old_history):
+    """用新浪全市场数据生成涨跌分布、封板率、成交额与较昨日变化。"""
+    rows = sina_all_stocks()
+    labels = ["涨停", "＞7%", "5～7%", "3～5%", "0～3%", "平盘",
+              "0～-3%", "-3～-5%", "-5～-7%", "＜-7%", "跌停"]
+    counter = dict((x, 0) for x in labels)
+    touched = sealed = 0
+    for r in rows:
+        try:
+            code = r["code"]
+            change = float(r.get("changepercent") or 0)
+            trade = float(r.get("trade") or 0)
+            high = float(r.get("high") or 0)
+            prev = float(r.get("settlement") or 0)
+        except (ValueError, TypeError, KeyError):
+            continue
+        # 涨跌分档
+        if change >= 9.8:
+            counter["涨停"] += 1
+        elif change > 7:
+            counter["＞7%"] += 1
+        elif change >= 5:
+            counter["5～7%"] += 1
+        elif change >= 3:
+            counter["3～5%"] += 1
+        elif change > 0:
+            counter["0～3%"] += 1
+        elif change == 0:
+            counter["平盘"] += 1
+        elif change > -3:
+            counter["0～-3%"] += 1
+        elif change > -5:
+            counter["-3～-5%"] += 1
+        elif change > -7:
+            counter["-5～-7%"] += 1
+        elif change > -9.8:
+            counter["＜-7%"] += 1
+        else:
+            counter["跌停"] += 1
+        # 封板率：曾触及涨停价 / 收盘封住涨停价
+        if prev > 0:
+            lp = round(prev * (1 + _limit_pct(code)), 2)
+            if high >= lp * 0.998:
+                touched += 1
+                if trade >= lp * 0.998:
+                    sealed += 1
     bars = []
-    for label, value in pairs[:11]:
-        tone = "flat" if label == "平盘" else ("limitUp" if label == "涨停" else ("limitDown" if label == "跌停" else ("down" if "-" in label or "＜" in label else "up")))
-        bars.append({"label": label, "value": int(value.replace(",", "")), "tone": tone})
-    promos = re.findall(
-        r'aria-label="([1-9]进[1-9])"[^>]*>.*?<small title="晋级 / 有效样本">([^<]+)</small><small>([\d.]+)%</small>',
-        html, re.S
-    )
-    promotion = [{"label": a, "sample": b, "rate": c + "%"} for a, b, c in promos]
-    promotion.sort(key=lambda x: int(x["label"][0]))
-    seal = re.search(r"封板率[^0-9]{0,80}([\d.]+)%", html)
-    turnover_match = re.search(r"沪深北成交额</dt><dd>([^<]+)</dd><small>([^<]+)</small>", html)
-    turnover = turnover_match.group(1).strip() if turnover_match else "—"
-    delta = turnover_match.group(2).strip() if turnover_match else "—"
-    # 打板客给的是百分比（如"较上个交易日 -14.3%"），统一换算成"较昨日 ±XXX亿"
-    pct = re.search(r"([-+−]?)([\d.]+)%", delta)
-    if pct:
-        sign = -1 if pct.group(1) in ("-", "−") else 1
-        rate = float(pct.group(2)) / 100
-        tv = re.search(r"([\d.]+)万亿", turnover)
-        if tv:
-            cur = float(tv.group(1)) * 10000
-            prev = cur / (1 + sign * rate)
-            diff = round(cur - prev)
-            delta = "较昨日 %s%d亿" % ("+" if diff >= 0 else "-", abs(diff))
-    return bars, promotion, (seal.group(1) + "%") if seal else "—", turnover, delta
+    for label in labels:
+        tone = ("flat" if label == "平盘" else
+                "limitUp" if label == "涨停" else
+                "limitDown" if label == "跌停" else
+                ("down" if "-" in label or "＜" in label else "up"))
+        bars.append({"label": label, "value": counter[label], "tone": tone})
+    seal_rate = ("%.1f%%" % (sealed / touched * 100)) if touched else "—"
+
+    # 成交额：新浪三市收盘准确值；较昨日由前一交易日成交额计算
+    cur_yuan = sina_turnover()
+    turnover = ("%.2f万亿" % (cur_yuan / 1e12)) if cur_yuan else "—"
+    prev_yuan = None
+    for old in sorted(old_history, key=lambda x: x["meta"]["date"], reverse=True):
+        if old["meta"]["date"] < day:
+            m = re.search(r"([\d.]+)万亿", old.get("market", {}).get("turnover", ""))
+            if m:
+                prev_yuan = float(m.group(1)) * 1e12
+            break
+    if cur_yuan and prev_yuan:
+        diff = round((cur_yuan - prev_yuan) / 1e8)
+        turnover_delta = "较昨日 %s%d亿" % ("+" if diff >= 0 else "-", abs(diff))
+    else:
+        turnover_delta = "—"
+    return bars, seal_rate, turnover, turnover_delta
+
+
+def promotion_from_history(tiers, old_history):
+    """由今/昨两日连板梯队推导晋级率，替代打板客晋级数据。"""
+    prev = None
+    for old in sorted(old_history, key=lambda x: x["meta"]["date"], reverse=True):
+        if old["meta"]["date"] < tiers["_date"]:
+            prev = old
+            break
+    if not prev:
+        return []
+    cur_count = dict((t["level"], len(t["stocks"])) for t in tiers["tiers"])
+    prev_count = dict((t["level"], len(t["stocks"])) for t in prev["tiers"])
+    out = []
+    for lv in range(1, 9):
+        base = prev_count.get(lv, 0)
+        if not base:
+            continue
+        advanced = cur_count.get(lv + 1, 0)
+        out.append({
+            "label": "%d进%d" % (lv, lv + 1),
+            "sample": "%d/%d" % (advanced, base),
+            "rate": "%.1f%%" % (advanced / base * 100)
+        })
+    return out
 
 
 def tencent_indices(day):
@@ -182,7 +306,7 @@ def build_day(day, old_history):
     compact = day.replace("-", "")
     em = eastmoney_pool(compact)
     ths = ths_pool(compact)
-    bars, promotion, seal_rate, turnover, turnover_delta = dabanke_data(day)
+    bars, seal_rate, turnover, turnover_delta = sina_market_data(day, old_history)
     indices = tencent_indices(day)
 
     groups = collections.defaultdict(list)
@@ -220,22 +344,16 @@ def build_day(day, old_history):
             "stocks": stocks
         })
 
+    # 晋级率由今/昨两日梯队推导（新浪全市场数据无法直接给出）
+    promotion = promotion_from_history({"_date": day, "tiers": tiers}, old_history)
+
     up = sum(b["value"] for b in bars if b["tone"] in ("limitUp", "up"))
     down = sum(b["value"] for b in bars if b["tone"] in ("limitDown", "down"))
     total = up + down + sum(b["value"] for b in bars if b["tone"] == "flat")
     limit_down = next((b["value"] for b in bars if b["label"] == "跌停"), 0)
     connected = sum(len(t["stocks"]) for t in tiers if t["level"] > 1)
 
-    sources = [
-        {"label": "腾讯新闻 · 每日涨跌停股分析 / 焦点复盘 / 连板股分析", "url": "https://news.qq.com/"},
-        {"label": "腾讯行情 · 指数历史日K", "url": "https://web.ifzq.gtimg.cn/"},
-        {"label": "打板客 · 复盘宝全市场涨跌分布", "url": "https://www.dabanke.com/fpb.html"},
-        {"label": "东方财富 · 涨停池（连板数与完整名单）", "url": "https://push2ex.eastmoney.com/getTopicZTPool"},
-        {"label": "同花顺涨停池 · 当前炒作概念与N天M板", "url": "https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool"}
-    ]
-    if old_history:
-        sources = old_history[0].get("sources", sources)
-
+    sources = SOURCES
     return {
         "meta": {
             "date": day, "title": "涨停梯队",
@@ -279,7 +397,7 @@ def js(obj):
 
 
 def write_data(history):
-    parts = [HEADER, "var COMMON_SOURCES = " + js(history[0].get("sources", [])) + ";\n\n", "var HISTORY = [\n"]
+    parts = [HEADER, "var COMMON_SOURCES = " + js(SOURCES) + ";\n\n", "var HISTORY = [\n"]
     for i, day in enumerate(history):
         parts.append("  {\n")
         parts.append("    meta: " + js(day["meta"]) + ",\n")

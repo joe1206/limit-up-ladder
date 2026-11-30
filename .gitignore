@@ -2,3 +2,13 @@
 .wbapp_*.genie
 __pycache__/
 *.pyc
+
+# 系统文件
+.DS_Store
+**/.DS_Store
+
+# 构建 / IDE 缓存
+.hvigor/
+**/.hvigor/
+.idea/
+**/.idea/
