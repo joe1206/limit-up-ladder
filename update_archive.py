@@ -283,17 +283,34 @@ def tencent_indices(day):
         closes = []
         close = None
         if code == "bj899050":
-            # 北证50：新浪30日历史K线（腾讯日K仅返回当日一行，无法算涨跌与走势）
+            # 北证50：新浪30日历史K线；15:31 抓数时当日K线常未生成，用实时行情兜底
+            rows = []
             try:
                 raw = json.loads(get_text(SINA_KLINE.format(code=code)))
                 rows = raw if isinstance(raw, list) else []
-                idx = next((i for i, r in enumerate(rows) if r.get("day") == day), None)
-                if idx is not None:
-                    close = float(rows[idx]["close"])
-                    upto = [r for r in rows[:idx + 1] if float(r.get("day", "")[:4] or 0) <= int(day[:4])]
-                    closes = [float(r["close"]) for r in upto[-20:]]
             except Exception:
-                close = None
+                pass
+            idx = next((i for i, r in enumerate(rows) if r.get("day") == day), None)
+            if idx is not None:
+                close = float(rows[idx]["close"])
+                upto = [r for r in rows[:idx + 1] if float(r.get("day", "")[:4] or 0) <= int(day[:4])]
+                closes = [float(r["close"]) for r in upto[-20:]]
+            else:
+                # 兜底：新浪实时指数，f[3]=当前点位，f[2]=昨收
+                try:
+                    txt = get_sina("https://hq.sinajs.cn/list=" + code)
+                    m = re.search(r'hq_str_\w+="([^"]+)"', txt)
+                    if m:
+                        f = m.group(1).split(",")
+                        close = float(f[3])
+                        prev = float(f[2])
+                        hist = [float(r["close"]) for r in rows
+                                if r.get("day", "") < day and float(r.get("day", "")[:4] or 0) <= int(day[:4])]
+                        closes = (hist[-19:] if hist else [prev]) + [close]
+                        if not prev:
+                            close = None
+                except Exception:
+                    close = None
         else:
             data = get_json(TENCENT_KLINE.format(code=code, date=day)).get("data") or {}
             rows = (data.get(code) or {}).get("day") or []
