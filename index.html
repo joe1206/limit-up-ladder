@@ -620,6 +620,49 @@
 
     .chip.active { border-color: var(--red); color: var(--red); background: var(--red-soft); }
 
+    .theme-section { margin-bottom: 28px; }
+    .theme-section:last-child { margin-bottom: 0; }
+    .theme-section-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 0 0 12px;
+      margin-bottom: 14px;
+      border-bottom: 2px solid var(--line);
+    }
+    .theme-section-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      padding: 5px 14px;
+      border-radius: 10px;
+    }
+    .attack-head .theme-section-title { color: #fff; background: linear-gradient(135deg, var(--red), var(--red-deep)); }
+    .ebb-head .theme-section-title { color: #fff; background: linear-gradient(135deg, #2f8f7a, #1c6b5c); }
+    .theme-section-meta { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+    .ebb-card { border-color: #bfe3d9; background: linear-gradient(135deg, #f4fbf8, #fff); }
+    .ebb-badge { background: #dcefe9; color: #1c6b5c; }
+    .ebb-track {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .ebb-from { color: #9b8c83; text-decoration: line-through; }
+    .ebb-arrow { color: #b6a89d; }
+    .ebb-to { color: #1c6b5c; font-weight: 700; }
+    .ebb-drop {
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcefe9;
+      color: #1c6b5c;
+      font-weight: 800;
+    }
+
     .theme-summary {
       display: flex;
       flex-wrap: wrap;
@@ -808,7 +851,21 @@
     .tier-badge.level-2 { background: linear-gradient(150deg, #8f6a5d, #5b4038); }
     .tier-badge.level-1 { background: linear-gradient(150deg, #7d766e, #514a45); }
 
-    .tier-badge strong { font-size: 25px; line-height: 1.1; letter-spacing: 0.04em; }
+    .tier-badge strong { font-size: 25px; line-height: 1.1; letter-spacing: 0.04em; white-space: nowrap; }
+    .tier-badge .tier-count {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      font-size: 11px;
+      font-weight: 800;
+      font-style: normal;
+      line-height: 1.5;
+      letter-spacing: 0;
+      vertical-align: 3px;
+      white-space: nowrap;
+    }
     .tier-badge span { margin-top: 6px; font-size: 11px; opacity: 0.82; letter-spacing: 0.1em; }
 
     .stock-grid {
@@ -1611,12 +1668,89 @@
           '</article>';
         }).join("");
 
-        return '<div class="theme-summary">' +
-            '<span class="theme-summary-item">题材组 <b>' + groupList.length + '</b></span>' +
-            '<span class="theme-summary-item">梯队完整 <b>' + fullCount + '</b></span>' +
-            '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
-          '</div>' +
-          '<div class="concept-grid">' + cards + '</div>';
+        // —— 退潮题材：基于最近若干交易日归档，识别由强转弱的题材组（纯数据推导，不写死）——
+        // 当前各组的强度（数量 / 最高板）
+        function strengthOf(dayData) {
+          var result = {};
+          buildGroups(dayData, null).forEach(function (group) {
+            result[group.name] = {
+              n: group.stocks.length,
+              max: maxLevel(group.levels),
+              levels: group.levels,
+              note: group.note
+            };
+          });
+          return result;
+        }
+        var lookback = history.slice(-5); // 含当日最近 5 个交易日
+        var cur = strengthOf(data);
+        var peakN = {}, peakMax = {}; // 数量峰值、高度峰值分别取各自最大值
+        lookback.forEach(function (dayData) {
+          var s = strengthOf(dayData);
+          Object.keys(s).forEach(function (name) {
+            if (!peakN[name] || s[name].n > peakN[name].v) {
+              peakN[name] = { v: s[name].n, date: dayData.meta.date };
+            }
+            if (!peakMax[name] || s[name].max > peakMax[name].v) {
+              peakMax[name] = { v: s[name].max, date: dayData.meta.date };
+            }
+          });
+        });
+        // 退潮判定（以连板高度断层为主信号，避免涨停潮日基数干扰）：
+        // 峰值曾形成梯队(≥3板)或有一定体量(≥5只)，且当前高度断层≥2板 / 数量腰斩 / 已无涨停；
+        // 同时排除当日仍是梯队完整、中位梯队或高度未回落的强组。
+        var ebbList = Object.keys(peakN).map(function (name) {
+          var pn = peakN[name], pm = peakMax[name] || { v: 0, date: pn.date };
+          var c = cur[name] || { n: 0, max: 0, levels: {}, note: (GROUP_RULES.filter(function (r) { return r.name === name; })[0] || {}).note || "曾活跃题材" };
+          var dropRatio = pn.v ? (pn.v - c.n) / pn.v : 0;
+          var levelDrop = pm.v - c.max;
+          // 当日仍强：梯队完整 / 中位梯队 / 最高板未回落
+          var stillStrong = !!(c.levels[1] && c.levels[2] && c.levels[3]) ||
+                            !!(c.levels[2] && c.levels[3]) || c.max >= pm.v;
+          var hadBase = pm.v >= 3 || pn.v >= 5;
+          var weakened = levelDrop >= 2 || dropRatio >= 0.7 || c.n === 0;
+          var isEbbing = hadBase && weakened && !stillStrong;
+          return {
+            name: name, note: c.note, peakN: pn.v, peakMax: pm.v, peakDate: pn.date,
+            curN: c.n, curMax: c.max, dropRatio: dropRatio, levelDrop: levelDrop,
+            isEbbing: isEbbing
+          };
+        }).filter(function (x) { return x.isEbbing; }).sort(function (a, b) {
+          return (b.levelDrop - a.levelDrop) || (b.dropRatio - a.dropRatio) || (b.peakN - a.peakN);
+        });
+
+        var ebbCards = ebbList.map(function (item) {
+          var dropPct = Math.round(item.dropRatio * 100);
+          var curText = item.curN ? ("现 " + item.curN + " 只 / 最高 " + item.curMax + " 板") : "当日已无涨停";
+          return '<article class="concept-card ebb-card">' +
+            '<div class="concept-head">' +
+              '<div><div class="concept-name">' + escapeHtml(item.name) + '</div>' +
+              '<div class="concept-count">峰值 ' + item.peakN + ' 只 / ' + item.peakMax + ' 板（' + escapeHtml(item.peakDate) + '）</div></div>' +
+              '<div class="concept-badges"><span class="chain-badge ebb-badge">退潮</span></div>' +
+            '</div>' +
+            '<div class="ebb-track"><span class="ebb-from">峰值 ' + item.peakN + '只</span>' +
+              '<span class="ebb-arrow">→</span><span class="ebb-to">' + escapeHtml(curText) + '</span>' +
+              (dropPct > 0 ? '<span class="ebb-drop">-' + dropPct + '%</span>' : '') + '</div>' +
+            '<div class="concept-note">' + escapeHtml(item.note || "前期活跃题材，资金热度回落") + '</div>' +
+          '</article>';
+        }).join("");
+
+        var ebbSection = '<div class="theme-section ebb-section">' +
+            '<div class="theme-section-head ebb-head"><span class="theme-section-title">退潮题材</span>' +
+            '<span class="theme-section-meta">近期由强转弱 · 共 ' + ebbList.length + ' 组</span></div>' +
+            (ebbCards ? '<div class="concept-grid">' + ebbCards + '</div>' : '<div class="empty">近期暂无明显退潮题材。</div>') +
+          '</div>';
+
+        return '<div class="theme-section attack-section">' +
+            '<div class="theme-section-head attack-head"><span class="theme-section-title">进攻题材</span>' +
+            '<span class="theme-section-meta">当日涨停梯队 · 资金正在攻击的方向</span></div>' +
+            '<div class="theme-summary">' +
+              '<span class="theme-summary-item">题材组 <b>' + groupList.length + '</b></span>' +
+              '<span class="theme-summary-item">梯队完整 <b>' + fullCount + '</b></span>' +
+              '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
+            '</div>' +
+            '<div class="concept-grid">' + cards + '</div>' +
+          '</div>' + ebbSection;
       }
 
       function symbolOf(code) {
@@ -2093,7 +2227,7 @@
           }).join("");
           return '<section class="tier">' +
             '<div class="tier-badge level-' + escapeHtml(tier.level) + '">' +
-              '<strong>' + escapeHtml(tier.label) + '</strong><span>' + escapeHtml(tier.caption || "") + '</span>' +
+              '<strong>' + escapeHtml(tier.label) + '</strong><span><em class="tier-count">' + tier.stocks.length + '只</em>' + escapeHtml(tier.caption || "") + '</span>' +
             '</div>' +
             '<div class="stock-grid">' + cards + '</div>' +
           '</section>';
