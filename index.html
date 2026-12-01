@@ -620,27 +620,30 @@
 
     .chip.active { border-color: var(--red); color: var(--red); background: var(--red-soft); }
 
-    .theme-section { margin-bottom: 28px; }
-    .theme-section:last-child { margin-bottom: 0; }
-    .theme-section-head {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 0 0 12px;
-      margin-bottom: 14px;
-      border-bottom: 2px solid var(--line);
+    .theme-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 18px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
     }
-    .theme-section-title {
-      font-size: 18px;
+    .theme-tab {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      padding: 8px 20px;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 13px;
       font-weight: 800;
       letter-spacing: 0.02em;
-      padding: 5px 14px;
-      border-radius: 10px;
+      transition: background 0.18s ease, color 0.18s ease;
     }
-    .attack-head .theme-section-title { color: #fff; background: linear-gradient(135deg, var(--red), var(--red-deep)); }
-    .ebb-head .theme-section-title { color: #fff; background: linear-gradient(135deg, #2f8f7a, #1c6b5c); }
-    .theme-section-meta { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+    .theme-tab.active { color: #fff; background: linear-gradient(135deg, var(--red), var(--red-deep)); }
+    .theme-tab.active.ebb { background: linear-gradient(135deg, #2f8f7a, #1c6b5c); }
     .ebb-card { border-color: #bfe3d9; background: linear-gradient(135deg, #f4fbf8, #fff); }
     .ebb-badge { background: #dcefe9; color: #1c6b5c; }
     .ebb-track {
@@ -1292,7 +1295,7 @@
       }
 
       var isNativeApp = document.documentElement.dataset.native === "1";
-      var state = { view: isNativeApp ? "home" : "ladder", query: "", level: "all" };
+      var state = { view: isNativeApp ? "home" : "ladder", query: "", level: "all", themeTab: "attack" };
       var content = document.getElementById("content");
       var chips = document.getElementById("chips");
       var archiveModal = document.getElementById("archiveModal");
@@ -1637,11 +1640,13 @@
         var fullCount = groupList.filter(function (group) { return groupStatus(group).label === "梯队完整"; }).length;
         var singleCount = groupList.filter(function (group) { return groupStatus(group).label === "独苗"; }).length;
 
-        var cards = groupList.map(function (group) {
+        // 通用题材卡片渲染：进攻题材与退潮题材（当日仍有涨停者）共用，含连板梯队与个股
+        function conceptCard(group, extraBadge) {
           var status = groupStatus(group);
           var isNew = Boolean(group.isNew);
           var badges = '<span class="chain-badge ' + status.cls + '">' + status.label + '</span>' +
-            (isNew ? '<span class="chain-badge new-badge"><span>新增</span></span>' : '');
+            (isNew ? '<span class="chain-badge new-badge"><span>新增</span></span>' : '') +
+            (extraBadge || '');
           var chain = [6, 5, 4, 3, 2, 1].map(function (level) {
             var label = level === 1 ? "首板" : level + "连板";
             var count = group.levels[level] || 0;
@@ -1655,7 +1660,7 @@
           if (group.stocks.length > 14) {
             stocks += '<span class="stock-chip">+' + (group.stocks.length - 14) + "</span>";
           }
-          return '<article class="concept-card">' +
+          return '<article class="concept-card' + (extraBadge ? ' ebb-card' : '') + '">' +
             '<div class="concept-head">' +
               '<div><div class="concept-name">' + escapeHtml(group.name) + '</div>' +
               '<div class="concept-count">' + group.stocks.length + ' 只 · 连板 ' + connectedCount(group) +
@@ -1666,7 +1671,9 @@
             '<div class="chain">' + chain + '</div>' +
             '<div class="stock-chips">' + stocks + '</div>' +
           '</article>';
-        }).join("");
+        }
+
+        var cards = groupList.map(function (group) { return conceptCard(group); }).join("");
 
         // —— 退潮题材：基于最近若干交易日归档，识别由强转弱的题材组（纯数据推导，不写死）——
         // 当前各组的强度（数量 / 最高板）
@@ -1721,36 +1728,41 @@
 
         var ebbCards = ebbList.map(function (item) {
           var dropPct = Math.round(item.dropRatio * 100);
-          var curText = item.curN ? ("现 " + item.curN + " 只 / 最高 " + item.curMax + " 板") : "当日已无涨停";
+          var ebbBadge = '<span class="chain-badge ebb-badge">退潮</span>';
+          // 当日仍有涨停的退潮题材：用完整卡片列出连板梯队与个股
+          var liveGroup = groupList.filter(function (g) { return g.name === item.name; })[0];
+          if (liveGroup) {
+            return conceptCard(liveGroup, ebbBadge);
+          }
+          // 当日已无涨停：简略退潮卡
           return '<article class="concept-card ebb-card">' +
             '<div class="concept-head">' +
               '<div><div class="concept-name">' + escapeHtml(item.name) + '</div>' +
               '<div class="concept-count">峰值 ' + item.peakN + ' 只 / ' + item.peakMax + ' 板（' + escapeHtml(item.peakDate) + '）</div></div>' +
-              '<div class="concept-badges"><span class="chain-badge ebb-badge">退潮</span></div>' +
+              '<div class="concept-badges">' + ebbBadge + '</div>' +
             '</div>' +
             '<div class="ebb-track"><span class="ebb-from">峰值 ' + item.peakN + '只</span>' +
-              '<span class="ebb-arrow">→</span><span class="ebb-to">' + escapeHtml(curText) + '</span>' +
+              '<span class="ebb-arrow">→</span><span class="ebb-to">当日已无涨停</span>' +
               (dropPct > 0 ? '<span class="ebb-drop">-' + dropPct + '%</span>' : '') + '</div>' +
             '<div class="concept-note">' + escapeHtml(item.note || "前期活跃题材，资金热度回落") + '</div>' +
           '</article>';
         }).join("");
 
-        var ebbSection = '<div class="theme-section ebb-section">' +
-            '<div class="theme-section-head ebb-head"><span class="theme-section-title">退潮题材</span>' +
-            '<span class="theme-section-meta">近期由强转弱 · 共 ' + ebbList.length + ' 组</span></div>' +
-            (ebbCards ? '<div class="concept-grid">' + ebbCards + '</div>' : '<div class="empty">近期暂无明显退潮题材。</div>') +
+        // 题材视图内切换按钮：进攻题材 / 退潮题材（点击切换，不同时展示）
+        var tabHtml = '<div class="theme-tabs" role="group" aria-label="题材分类切换">' +
+            '<button type="button" class="theme-tab' + (state.themeTab === "attack" ? " active" : "") + '" data-themetab="attack">进攻题材</button>' +
+            '<button type="button" class="theme-tab' + (state.themeTab === "ebb" ? " active ebb" : "") + '" data-themetab="ebb">退潮题材</button>' +
           '</div>';
-
-        return '<div class="theme-section attack-section">' +
-            '<div class="theme-section-head attack-head"><span class="theme-section-title">进攻题材</span>' +
-            '<span class="theme-section-meta">当日涨停梯队 · 资金正在攻击的方向</span></div>' +
-            '<div class="theme-summary">' +
-              '<span class="theme-summary-item">题材组 <b>' + groupList.length + '</b></span>' +
-              '<span class="theme-summary-item">梯队完整 <b>' + fullCount + '</b></span>' +
-              '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
-            '</div>' +
-            '<div class="concept-grid">' + cards + '</div>' +
-          '</div>' + ebbSection;
+        var attackHtml = '<div class="theme-summary">' +
+            '<span class="theme-summary-item">题材组 <b>' + groupList.length + '</b></span>' +
+            '<span class="theme-summary-item">梯队完整 <b>' + fullCount + '</b></span>' +
+            '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
+          '</div>' +
+          '<div class="concept-grid">' + cards + '</div>';
+        var ebbHtml = ebbCards
+            ? '<div class="concept-grid">' + ebbCards + '</div>'
+            : '<div class="empty">近期暂无明显退潮题材。</div>';
+        return tabHtml + (state.themeTab === "ebb" ? ebbHtml : attackHtml);
       }
 
       function symbolOf(code) {
@@ -2360,6 +2372,12 @@
       });
 
       content.addEventListener("click", function (event) {
+        var themeTab = event.target.closest(".theme-tab[data-themetab]");
+        if (themeTab) {
+          state.themeTab = themeTab.getAttribute("data-themetab");
+          render();
+          return;
+        }
         var latest = event.target.closest(".archive-latest");
         if (latest) {
           openArchive("__latest__");
