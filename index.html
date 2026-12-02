@@ -304,6 +304,8 @@
     .bar-label { margin-top: 8px; font-size: 10px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
 
     html[data-native="1"] .shell { padding-top: 0; padding-bottom: 0; }
+    /* H5 液态玻璃 dock 接管底栏时，为内容留出底部空间避免被玻璃遮挡 */
+    html[data-native="1"][data-glassdock="1"] .shell { padding-bottom: 104px; }
     html[data-native="1"] .topbar {
       position: sticky;
       top: 0;
@@ -2655,5 +2657,10 @@
       } catch (error) {}
     })();
   </script>
+
+  <!-- 液态玻璃 dock 覆盖层：业务 DOM 保持原样，仅底部叠加透明 WebGL 玻璃 -->
+  <script src="html2canvas.min.js"></script>
+  <script src="glass-overlay.js"></script>
+  <script src="overlay-boot.js"></script>
 </body>
 </html>
