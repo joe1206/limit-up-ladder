@@ -54,7 +54,7 @@
         windowHeight: VH,
         scrollX: 0,
         scrollY: -window.scrollY,
-        ignoreElements: function (el) { return el.id === 'glassDockCanvas'; },
+        ignoreElements: function (el) { return el.id === 'glassDockCanvas' || el.id === 'glassDockHit'; },
         logging: false,
         useCORS: true
       }).then(function (capture) {
@@ -71,27 +71,36 @@
   }
   function requestSnap() { snapPending = true; if (!snapBusy && Date.now() - lastSnapAt > 150) snap(); }
 
-  /* ── 手势：仅底部 dock 区域拦截事件 ── */
-  function onBar(x, y) {
-    var L = R.layout(sim.S.fl);
-    return y > L.cy - L.h / 2 - 18 && y < L.cy + L.h / 2 + 18 && x > L.x0 - 8 && x < L.x0 + L.w + 8;
-  }
-  function pt(e) { return { x: e.clientX, y: e.clientY }; }
+  /* ── 手势：透明 hit 挡板，dock 区域物理隔离，杜绝穿透 ──
+     挡板 pointer-events:auto 且只覆盖 dock 胶囊矩形，所有事件直接打在挡板上，
+     不会再落到下层标的卡片（click/touch 同样被隔离）。dock 外区域不覆盖，业务 DOM 正常交互。 */
+  var hit = document.createElement('div');
+  hit.id = 'glassDockHit';
+  hit.style.cssText = 'position:fixed;z-index:10000;pointer-events:auto;touch-action:none;background:transparent;';
+  document.body.appendChild(hit);
 
-  var lastBarGesture = 0; // 最近一次 dock 手势时间，用于精准拦截随之派发的 click
-  document.addEventListener('pointerdown', function (e) {
-    var p = pt(e);
-    if (!onBar(p.x, p.y)) return; // 非 dock 区域完全交给业务 DOM，不拦截
-    lastBarGesture = Date.now();
+  function pt(e) { return { x: e.clientX, y: e.clientY }; }
+  function syncHitRect() {
+    var L = R.layout(sim.S.fl);
+    // 覆盖整个 dock 横条 + 透镜放大后的高度余量（透镜 84px > 底栏 62px）
+    var padY = 20, padX = 8;
+    hit.style.left = (L.x0 - padX) + 'px';
+    hit.style.top = (L.cy - L.h / 2 - padY) + 'px';
+    hit.style.width = (L.w + padX * 2) + 'px';
+    hit.style.height = (L.h + padY * 2) + 'px';
+  }
+  syncHitRect();
+
+  hit.addEventListener('pointerdown', function (e) {
     e.preventDefault(); e.stopPropagation();
-    cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
-    mode = 'bar'; sim.press(p.x);
-  }, true);
-  document.addEventListener('pointermove', function (e) {
+    hit.setPointerCapture && hit.setPointerCapture(e.pointerId);
+    mode = 'bar'; sim.press(pt(e).x);
+  });
+  hit.addEventListener('pointermove', function (e) {
     if (mode !== 'bar') return;
     e.preventDefault(); e.stopPropagation();
     sim.move(pt(e).x);
-  }, true);
+  });
   function up(e) {
     if (mode !== 'bar') return;
     e.preventDefault(); e.stopPropagation();
@@ -103,17 +112,10 @@
     }
     mode = null;
   }
-  document.addEventListener('pointerup', up, true);
-  document.addEventListener('pointercancel', up, true);
-  // 关键：pointer 拦截后浏览器仍会派发 click 到 pointerdown 的原始目标（下方标的卡片），
-  // 会误触发 K 线弹窗。只在「刚发生 dock 手势」后的短时间内拦截 click，
-  // 避免误伤用户直接点击 dock 上方标的的正常操作。
-  document.addEventListener('click', function (e) {
-    if (mode === 'bar' || Date.now() - lastBarGesture < 400) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
+  hit.addEventListener('pointerup', up);
+  hit.addEventListener('pointercancel', up);
+  // 挡板上的 click 完全消费，绝不传到下层（虽然事件目标已是挡板，双保险）
+  hit.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
   var mode = null, lastIdx = currentViewIdx();
 
   function switchView(i) {
@@ -142,8 +144,15 @@
   var prev = performance.now();
   function loop(now) {
     var dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-    sim.step(dt);
-    R.render(sim.view());
+    // K线/归档弹窗打开时隐藏玻璃 dock（弹窗 z-index=20，须盖住 dock），关闭后恢复
+    var modalOpen = typeof window.isLimitUpModalOpen === 'function' && window.isLimitUpModalOpen();
+    cv.style.display = modalOpen ? 'none' : '';
+    hit.style.display = modalOpen ? 'none' : '';
+    if (!modalOpen) {
+      sim.step(dt);
+      R.render(sim.view());
+      syncHitRect(); // 挡板随 dock 布局（弹簧动画）实时同步
+    }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
