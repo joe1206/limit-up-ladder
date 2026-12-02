@@ -134,6 +134,12 @@
   window.addEventListener('hashchange', function () {
     lastIdx = currentViewIdx(); sim.select(lastIdx); requestSnap();
   });
+  // 低频轮询 hash：归档点击日期等场景用 history.replaceState 改 view（不触发 hashchange），
+  // 兜底同步胶囊位置，避免内容跳到首页但胶囊还停在归档。
+  setInterval(function () {
+    var idx = currentViewIdx();
+    if (idx !== lastIdx) { lastIdx = idx; sim.select(idx); requestSnap(); }
+  }, 200);
   window.addEventListener('scroll', requestSnap, { passive: true });
   window.addEventListener('resize', function () {
     // 简化：resize 不重排 WebGL，仅重新截图
