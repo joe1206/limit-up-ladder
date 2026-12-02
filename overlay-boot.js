@@ -78,9 +78,11 @@
   }
   function pt(e) { return { x: e.clientX, y: e.clientY }; }
 
+  var lastBarGesture = 0; // 最近一次 dock 手势时间，用于精准拦截随之派发的 click
   document.addEventListener('pointerdown', function (e) {
     var p = pt(e);
     if (!onBar(p.x, p.y)) return; // 非 dock 区域完全交给业务 DOM，不拦截
+    lastBarGesture = Date.now();
     e.preventDefault(); e.stopPropagation();
     cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
     mode = 'bar'; sim.press(p.x);
@@ -103,6 +105,15 @@
   }
   document.addEventListener('pointerup', up, true);
   document.addEventListener('pointercancel', up, true);
+  // 关键：pointer 拦截后浏览器仍会派发 click 到 pointerdown 的原始目标（下方标的卡片），
+  // 会误触发 K 线弹窗。只在「刚发生 dock 手势」后的短时间内拦截 click，
+  // 避免误伤用户直接点击 dock 上方标的的正常操作。
+  document.addEventListener('click', function (e) {
+    if (mode === 'bar' || Date.now() - lastBarGesture < 400) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
   var mode = null, lastIdx = currentViewIdx();
 
   function switchView(i) {
