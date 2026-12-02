@@ -135,8 +135,11 @@ void main(){
     return cv;
   }
 
+  // 底部安全区（px）：鸿蒙原生 WebView 全屏时手势条会遮挡底栏，由入口按 native 参数设置。
+  let BOTTOM_INSET = 0;
+  function setBottomInset(px) { BOTTOM_INSET = Math.max(0, Number(px) || 0); }
   function layout(vw, vh, float) {
-    const H = 62, m = 14 * float, bottom = 22 * float + 0 * (1 - float);
+    const H = 62, m = 14 * float, bottom = 22 * float + BOTTOM_INSET * float;
     const h = H + (1 - float) * 26;
     const w = vw - 2 * m;
     const cy = vh - bottom - h / 2;
@@ -254,6 +257,6 @@ void main(){
   }
   DockSim.DEF = DEF;
 
-  const api = {DockGL, DockSim, layout, SLOTS, LABELS, ACCENT};
+  const api = {DockGL, DockSim, layout, setBottomInset, SLOTS, LABELS, ACCENT};
   root.GlassDock = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -67,6 +67,9 @@
   // 逻辑视口：以 CSS 像素为准，dpr 用设备像素比（限制上限保证纹理尺寸安全）
   var VW = window.innerWidth, VH = window.innerHeight;
   var dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  // 原生 App 全屏 WebView 底部有手势条，底栏上移避开（浏览器预览不设）
+  var isNative = /[?&]native=1/.test(location.search);
+  if (isNative) GlassDock.setBottomInset(20);
 
   var R, sim, feedCanvas, feedH = 1800;
   try {
