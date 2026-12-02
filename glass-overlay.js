@@ -6,9 +6,12 @@
   'use strict';
   const VIEWS = ['home', 'ladder', 'table', 'theme', 'archive'];
   const LABELS = ['首页', '梯队', '清单', '题材', '归档'];
-  const ACCENT = '#c62828';        // 选中：主题红
+  const ACCENT = '#c62828';        // 保留：主色
   const NORMAL = '#3d3d45';        // 未选中：深墨灰（浅色玻璃上对比强、显眼）
+  // 每个按钮的主题色：选中图标与滑块光晕都用各自颜色（仿 iPhone dock 按钮色驱动光晕）
+  const BTN_COLORS = ['#c62828', '#2f6fa8', '#8a6d3b', '#7a4fa3', '#2f8a6b'];
   const SLOTS = 5;
+  function hex2rgb(h){ var n=parseInt(h.slice(1),16); return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255]; }
 
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   // 关键改动：输出 alpha = dock 胶囊覆盖度，非 dock 区域透明。
@@ -24,6 +27,8 @@ uniform vec4 uLens;
 uniform vec4 uLensP;
 uniform vec4 uIconR;
 uniform vec4 uSelW;
+uniform vec4 uWaist;   // x=滑块中心x, y=收腰强度(0~1), z=半高收窄px, w=光晕强度
+uniform vec3 uGlowCol; // 滑块所在按钮的颜色（由JS按按钮主题色插值）
 uniform float uSelW4, uShadow, uRim, uLight;
 
 float sdPill(vec2 p, vec2 hs, float r){ vec2 q = abs(p) - hs + r; return length(max(q,0.)) + min(max(q.x,q.y),0.) - r; }
@@ -41,7 +46,18 @@ vec3 feedB(vec2 p, float b){
   return s / 25.;
 }
 float selW(float k){ return k<.5?uSelW.x : k<1.5?uSelW.y : k<2.5?uSelW.z : k<3.5?uSelW.w : uSelW4; }
-float barD(vec2 p){ vec2 h=uBar.zw*.5; return sdPill(p-uBar.xy,h,min(uBarP.x,h.y)); }
+// 底栏距离场：在滑块 x 位置附近按高斯衰减收窄半高（腰部吸附），模拟被滑块"捏细"
+float barHalfH(float x){
+  vec2 h=uBar.zw*.5;
+  float g=exp(-pow((x-uWaist.x)/(uBar.z*.10),2.)); // 滑块附近=1，更局部的捏腰
+  return h.y - uWaist.z*uWaist.y*g;                // 半高减少
+}
+float barD(vec2 p){
+  vec2 h=uBar.zw*.5;
+  float hh=barHalfH(p.x);
+  vec2 d=abs(p-uBar.xy)-vec2(h.x,hh)+min(uBarP.x,hh);
+  return length(max(d,0.))+min(max(d.x,d.y),0.)-min(uBarP.x,hh);
+}
 float lensD(vec2 p){ vec2 h=uLens.zw*.5; return sdPill(p-uLens.xy,h,min(h.x,h.y)); }
 // 彩虹映射：沿法线角度产生色相渐变，用于边缘彩边
 vec3 rainbow(float t){ return .55 + .45*cos(6.28318*(t + vec3(0.,.33,.67))); }
@@ -67,6 +83,10 @@ void glass(vec2 p, out vec3 col, out float alpha){
   float rim=1.-smoothstep(0.,1.4,-d), lt=clamp(dot(n,normalize(vec2(-.4,-1.))),0.,1.);
   // 底栏外沿用白色高光（不加彩虹环，避免整条底栏描一圈彩色）
   g = mix(g, vec3(1.), rim*uRim*(.25+.6*lt));
+  // 滑块左右透光晕：颜色 = 滑块所在按钮的主题色（uGlowCol），不是硬编码彩虹
+  float gx=abs(p.x-uWaist.x);
+  float halo=exp(-gx*gx/(uBar.z*.055)) * uWaist.w * cover;
+  g=mix(g, uGlowCol, halo*.75);
   col = g;
 }
 
@@ -128,7 +148,7 @@ void main(){
     const cv=document.createElement('canvas');cv.width=Math.round(slotW*SLOTS*dpr);cv.height=Math.round(rowH*2*dpr);
     const c=cv.getContext('2d');c.scale(dpr,dpr);
     for(let row=0;row<2;row++)for(let i=0;i<SLOTS;i++){
-      const cx=slotW*(i+.5), cy=row*rowH+rowH*.5, col=row?ACCENT:NORMAL;
+      const cx=slotW*(i+.5), cy=row*rowH+rowH*.5, col=row?BTN_COLORS[i]:NORMAL;
       tabIcon(c,i,cx,cy-6,col,row===1);
       c.fillStyle=col;c.font=`${row?700:400} 10.5px ${font}`;c.textAlign='center';c.fillText(LABELS[i],cx,cy+16);c.textAlign='left';
     }
@@ -152,7 +172,8 @@ void main(){
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const al=gl.getAttribLocation(pg,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    const U={};['uFeed','uIcon','uView','uDpr','uScroll','uBar','uBarP','uTint','uSelC','uSel','uLens','uLensP','uIconR','uSelW','uSelW4','uShadow','uRim','uLight'].forEach(n=>U[n]=gl.getUniformLocation(pg,n));
+    const U={};['uFeed','uIcon','uView','uDpr','uScroll','uBar','uBarP','uTint','uSelC','uSel','uLens','uLensP','uIconR','uSelW','uSelW4','uShadow','uRim','uLight','uWaist','uGlowCol'].forEach(n=>U[n]=gl.getUniformLocation(pg,n));
+    const BTN_RGB=BTN_COLORS.map(hex2rgb);
     const tex=(unit,src)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -177,6 +198,16 @@ void main(){
       gl.uniform4f(U.uIconR,L.x0,L.slotW,L.iconTop,L.rowH);
       gl.uniform4f(U.uSelW,s.sw[0],s.sw[1],s.sw[2],s.sw[3]);gl.uniform1f(U.uSelW4,s.sw[4]);
       gl.uniform1f(U.uShadow,.14*s.float);gl.uniform1f(U.uRim,.55);gl.uniform1f(U.uLight,1);
+      gl.uniform4f(U.uWaist,s.waistX||0,s.waistAmt||0,s.waistPx||9,s.glow||0);
+      // 光晕色 = 滑块当前所在按钮主题色，滑动时按相邻按钮中心线性插值过渡
+      const wx=s.waistX||L.x0+L.slotW*.5;
+      const pos=(wx-L.x0)/L.slotW-.5;
+      const i0=Math.max(0,Math.min(SLOTS-1,Math.floor(pos))), i1=Math.max(0,Math.min(SLOTS-1,i0+1));
+      const t=Math.max(0,Math.min(1,pos-i0));
+      gl.uniform3f(U.uGlowCol,
+        BTN_RGB[i0][0]*(1-t)+BTN_RGB[i1][0]*t,
+        BTN_RGB[i0][1]*(1-t)+BTN_RGB[i1][1]*t,
+        BTN_RGB[i0][2]*(1-t)+BTN_RGB[i1][2]*t);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     };
     this.layout=(f)=>layout(o.vw,o.vh,f,o.inset);
@@ -208,7 +239,9 @@ void main(){
     this.view=()=>{
       const a=Math.max(0,S.amt),st=P.follow?Math.min(.35,Math.abs(S.vel)*P.stretch)*Math.min(1,a*1.5):0;
       const lw=(P.selW+(P.lensW-P.selW)*a)*(1+st),lh=(P.selH+(P.lensH-P.selH)*a)*(1-st*.45),o=P.optics?1:0;
-      return{float:S.fl,selX:S.x,selW:P.selW,selH:P.selH,selA:Math.max(0,1-a*1.6),lensX:S.x,lensW:lw,lensH:lh,lensA:Math.min(1,a),mag:o?P.mag:1,refr:o?P.refr:0,disp:o?P.disp:0,sw:S.sw.slice(),blur:4,barRefr:6};
+      // 腰部收窄只在「滑动过程中」发生：由速度驱动，滑到按钮停住后速度衰减→归零→恢复原状
+      const waistAmt=Math.min(1,Math.abs(S.vel)*P.stretch*1.8);
+      return{float:S.fl,selX:S.x,selW:P.selW,selH:P.selH,selA:Math.max(0,1-a*1.6),lensX:S.x,lensW:lw,lensH:lh,lensA:Math.min(1,a),mag:o?P.mag:1,refr:o?P.refr:0,disp:o?P.disp:0,sw:S.sw.slice(),blur:4,barRefr:6,waistX:S.x,waistAmt:waistAmt,waistPx:11,glow:Math.max(0.7,a)};
     };
     this.slotX=slotX;this.nearest=nearest;
   }

@@ -5,10 +5,13 @@
   if (!window.GlassOverlay) return;
   var VIEWS = GlassOverlay.VIEWS;
 
-  var VW = window.innerWidth, VH = window.innerHeight;
+  // 用 visualViewport 优先：它是真实可视区尺寸；window.innerHeight 在部分 WebView
+  // 会包含系统导航区，导致 canvas 的 CSS 尺寸与绘制坐标系不一致、dock 无法贴底。
+  var vv = window.visualViewport;
+  var VW = vv ? vv.width : window.innerWidth, VH = vv ? vv.height : window.innerHeight;
   var dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   var isNative = /[?&]native=1/.test(location.search);
-  var inset = isNative ? 20 : 0; // 鸿蒙手势条安全区
+  var inset = 0; // 完全贴底，不留手势条安全区（否则下沿露内容）
 
   // 当前视图索引：从 hash 读
   function currentViewIdx() {
@@ -20,7 +23,10 @@
   // 创建透明浮层 canvas
   var cv = document.createElement('canvas');
   cv.id = 'glassDockCanvas';
-  cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:9999;pointer-events:none;touch-action:none;';
+  // CSS 尺寸必须精确等于绘制坐标系 VW×VH（px），不能用 100%——
+  // 否则 WebView 里 100% 与 innerHeight 不一致会让 dock 上移、下沿漏出内容。
+  cv.style.cssText = 'position:fixed;left:0;top:0;width:' + VW + 'px;height:' + VH +
+    'px;z-index:9999;pointer-events:none;touch-action:none;';
   document.body.appendChild(cv);
 
   var R, sim;
@@ -142,7 +148,10 @@
   }, 200);
   window.addEventListener('scroll', requestSnap, { passive: true });
   window.addEventListener('resize', function () {
-    // 简化：resize 不重排 WebGL，仅重新截图
+    // 设备旋转/窗口变化时，同步 canvas 的 CSS 像素尺寸到新视口，保证始终贴底
+    var vv2 = window.visualViewport;
+    var nw = vv2 ? vv2.width : window.innerWidth, nh = vv2 ? vv2.height : window.innerHeight;
+    cv.style.width = nw + 'px'; cv.style.height = nh + 'px';
     requestSnap();
   });
 
