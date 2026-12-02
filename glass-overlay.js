@@ -135,8 +135,8 @@ void main(){
     return cv;
   }
   function layout(vw,vh,float,inset){
-    // 贴底：native 只留手势条安全区(inset)，浏览器预览留 6px；不再有悬浮留白
-    const H=62,m=14*float, bottom=(inset>0?inset:6)*float;
+    // 完全贴底：dock 下沿与屏幕底边齐平，不留任何缝隙（否则缝隙会露出底层内容）
+    const H=62,m=14*float, bottom=0;
     const h=H+(1-float)*26, w=vw-2*m, cy=vh-bottom-h/2, iconTop=cy-h/2;
     return {cx:vw/2,cy,w,h,r:31*float+.01,rowH:H,iconTop,x0:m,slotW:w/SLOTS,barCy:iconTop+H/2};
   }
