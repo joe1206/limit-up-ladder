@@ -6,7 +6,8 @@
   'use strict';
   const VIEWS = ['home', 'ladder', 'table', 'theme', 'archive'];
   const LABELS = ['首页', '梯队', '清单', '题材', '归档'];
-  const ACCENT = '#c62828';
+  const ACCENT = '#c62828';        // 选中：主题红
+  const NORMAL = '#3d3d45';        // 未选中：深墨灰（浅色玻璃上对比强、显眼）
   const SLOTS = 5;
 
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
@@ -42,6 +43,8 @@ vec3 feedB(vec2 p, float b){
 float selW(float k){ return k<.5?uSelW.x : k<1.5?uSelW.y : k<2.5?uSelW.z : k<3.5?uSelW.w : uSelW4; }
 float barD(vec2 p){ vec2 h=uBar.zw*.5; return sdPill(p-uBar.xy,h,min(uBarP.x,h.y)); }
 float lensD(vec2 p){ vec2 h=uLens.zw*.5; return sdPill(p-uLens.xy,h,min(h.x,h.y)); }
+// 彩虹映射：沿法线角度产生色相渐变，用于边缘彩边
+vec3 rainbow(float t){ return .55 + .45*cos(6.28318*(t + vec3(0.,.33,.67))); }
 
 // dock 玻璃层：返回 rgb 与覆盖 alpha
 void glass(vec2 p, out vec3 col, out float alpha){
@@ -62,7 +65,10 @@ void glass(vec2 p, out vec3 col, out float alpha){
   }
   vec2 n = normalize(vec2(barD(p+vec2(.5,0.))-barD(p-vec2(.5,0.)),barD(p+vec2(0.,.5))-barD(p-vec2(0.,.5)))+1e-6);
   float rim=1.-smoothstep(0.,1.4,-d), lt=clamp(dot(n,normalize(vec2(-.4,-1.))),0.,1.);
-  g = mix(g, vec3(1.), rim*uRim*(.2+.6*lt));
+  // 边缘彩虹描边：色相随法线角度变化，越靠边越明显，叠一层白色保高光
+  float ang = atan(n.y, n.x)/6.28318 + .5;
+  vec3 edge = mix(vec3(1.), rainbow(ang), .75);
+  g = mix(g, edge, rim*uRim*(.25+.6*lt));
   col = g;
 }
 
@@ -93,7 +99,9 @@ void main(){
       }
       g=g*1.02+.02*A;
       float rim=1.-smoothstep(0.,1.6,-d), lt=clamp(dot(n,normalize(vec2(-.5,-1.))),0.,1.), rb=clamp(dot(n,normalize(vec2(.5,1.))),0.,1.);
-      g=mix(g,vec3(1.),rim*A*(.25+.6*lt+.35*rb));
+      float ang2=atan(n.y,n.x)/6.28318+.5;
+      vec3 edge2=mix(vec3(1.),rainbow(ang2),.8);
+      g=mix(g,edge2,rim*A*(.3+.6*lt+.35*rb));
       float la=clamp(.5-d,0.,1.)*smoothstep(0.,.35,A);
       col=mix(col,g,la); alpha=max(alpha,la);
     }
@@ -120,7 +128,7 @@ void main(){
     const cv=document.createElement('canvas');cv.width=Math.round(slotW*SLOTS*dpr);cv.height=Math.round(rowH*2*dpr);
     const c=cv.getContext('2d');c.scale(dpr,dpr);
     for(let row=0;row<2;row++)for(let i=0;i<SLOTS;i++){
-      const cx=slotW*(i+.5), cy=row*rowH+rowH*.5, col=row?ACCENT:'#C9C9CF';
+      const cx=slotW*(i+.5), cy=row*rowH+rowH*.5, col=row?ACCENT:NORMAL;
       tabIcon(c,i,cx,cy-6,col,row===1);
       c.fillStyle=col;c.font=`${row?700:400} 10.5px ${font}`;c.textAlign='center';c.fillText(LABELS[i],cx,cy+16);c.textAlign='left';
     }
@@ -174,7 +182,7 @@ void main(){
   }
 
   // 透镜高度必须 < 底栏高 62px，避免滑动/变形时溢出到上方内容区
-  const DEF={float:true,lens:true,optics:true,follow:true,skip:false,lensW:92,lensH:56,selW:60,selH:44,mag:1.28,refr:9,disp:1.6,stiff:260,damp:.55,stretch:.00042};
+  const DEF={float:true,lens:true,optics:true,follow:true,skip:false,lensW:92,lensH:56,selW:60,selH:44,mag:1.28,refr:9,disp:2.8,stiff:260,damp:.55,stretch:.00042};
   function DockSim(vw,vh,inset,opts){
     const P=Object.assign({},DEF,opts||{});
     const S={idx:0,x:0,v:0,amt:0,amtV:0,down:false,fx:0,vel:0,sw:[1,0,0,0,0],fl:P.float?1:0};
