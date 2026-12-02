@@ -91,16 +91,18 @@
   function paintHome(c, data, VW) {
     const m = data.market || {}, meta = data.meta || {}, stats = data.stats || [];
     let y = 16;
-    // hero
-    const g = c.createLinearGradient(0, y, VW, y + 118);
+    // hero —— 与标准版首页一致：大标题"首页" + 副标题 + 日期 + 周几·收盘后整理
+    const g = c.createLinearGradient(0, y, VW, y + 132);
     g.addColorStop(0, C.redDeep); g.addColorStop(.6, C.red); g.addColorStop(1, '#d4a24a');
-    c.fillStyle = g; rr(c, 14, y, VW - 28, 118, 18); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.92)'; c.font = `800 30px ${FONT}`; c.fillText('涨停梯队', 32, y + 48);
-    c.fillStyle = 'rgba(255,255,255,.82)'; c.font = `500 15px ${FONT}`;
-    c.fillText(`${meta.date || ''} ${meta.weekday || ''}`, 32, y + 78);
-    c.fillStyle = 'rgba(255,255,255,.68)'; c.font = `400 12px ${FONT}`;
-    c.fillText(meta.sourceLabel || '', 32, y + 100);
-    y += 132;
+    c.fillStyle = g; rr(c, 14, y, VW - 28, 132, 18); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.95)'; c.font = `800 30px ${FONT}`; c.fillText('首页', 32, y + 44);
+    c.fillStyle = 'rgba(255,255,255,.82)'; c.font = `400 12.5px ${FONT}`;
+    c.fillText(data.reference || '连板高度 · 题材分布 · 晋级结构', 32, y + 66);
+    c.fillStyle = 'rgba(255,255,255,.92)'; c.font = `600 15px ${FONT}`;
+    c.fillText(meta.date || '', 32, y + 96);
+    c.fillStyle = 'rgba(255,255,255,.72)'; c.font = `400 11.5px ${FONT}`;
+    c.fillText(`${meta.weekday || ''} · 收盘后整理`, 32, y + 118);
+    y += 146;
 
     // stats 四宫格
     if (stats.length) {
@@ -116,11 +118,21 @@
       y += Math.ceil(stats.length / 2) * (ch + 10) + 6;
     }
 
-    // 市场概况
+    // 市场概况 —— 与标准版一致：总成交额 + 较昨日 + 上涨占比
     card(c, 14, y, VW - 28, 62, 12);
     text(c, '市场概况', 28, y + 26, 15, C.ink, 800);
-    const delta = String(m.turnoverDelta || '').replace(/^(较昨日|较上个交易日|较上一交易日)\s*/, '');
-    text(c, `总成交额 ${m.turnover || '—'}  ${delta}`, 28, y + 49, 12.5, /^[-−]/.test(delta) ? C.green : C.red, 700);
+    const deltaRaw = String(m.turnoverDelta || '');
+    const deltaLabel = /^(较昨日|较上个交易日|较上一交易日)\s*/.test(deltaRaw) ? '较昨日 ' : '';
+    const delta = deltaRaw.replace(/^(较昨日|较上个交易日|较上一交易日)\s*/, '');
+    const deltaColor = /^[-−]/.test(delta) ? C.green : C.red;
+    c.font = `700 12.5px ${FONT}`;
+    let tx = 28;
+    c.fillStyle = C.soft; c.fillText('总成交额 ', tx, y + 49); tx += c.measureText('总成交额 ').width;
+    c.fillStyle = C.ink; c.fillText(m.turnover || '—', tx, y + 49); tx += c.measureText(m.turnover || '—').width + 5;
+    c.fillStyle = C.soft; c.fillText(deltaLabel, tx, y + 49); tx += c.measureText(deltaLabel).width;
+    c.fillStyle = deltaColor; c.fillText(delta, tx, y + 49); tx += c.measureText(delta).width + 5;
+    c.fillStyle = C.soft; c.fillText('· 上涨占比 ', tx, y + 49); tx += c.measureText('· 上涨占比 ').width;
+    c.fillStyle = C.ink; c.fillText(m.upRatio || '—', tx, y + 49);
     y += 76;
 
     // 指数卡片 2 列
@@ -156,7 +168,7 @@
     if (bars.length) {
       card(c, 14, y, VW - 28, 188, 14);
       text(c, '涨跌分布', 28, y + 26, 15, C.ink, 800);
-      text(c, '柱高经平方根缩放便于辨识', 28, y + 45, 11, C.soft, 400);
+      text(c, '柱状图含 ST／北交所等全市场口径，与上方涨停池封板数略有差异', 28, y + 45, 10, C.soft, 400);
       const maxV = Math.max(...bars.map(b => b.value)) || 1;
       const bx = 28, by = y + 150, bw = (VW - 56) / bars.length, maxH = 92;
       bars.forEach((b, i) => {
@@ -183,8 +195,9 @@
     });
     y += 58 + groups.slice(0, 6).length * 44;
 
-    text(c, '数据仅供参考，不构成投资建议', VW / 2, y + 16, 11, C.soft, 400);
-    c.textAlign = 'center'; text(c, '', VW / 2, y + 16, 11, C.soft, 400); c.textAlign = 'left';
+    c.textAlign = 'center';
+    text(c, '仅供复盘记录，不构成投资建议。市场有风险，决策需谨慎。', VW / 2, y + 16, 10.5, C.soft, 400);
+    c.textAlign = 'left';
     return y + 34;
   }
 
