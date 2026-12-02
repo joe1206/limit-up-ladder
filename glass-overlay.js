@@ -26,7 +26,13 @@ uniform vec4 uSelW;
 uniform float uSelW4, uShadow, uRim, uLight;
 
 float sdPill(vec2 p, vec2 hs, float r){ vec2 q = abs(p) - hs + r; return length(max(q,0.)) + min(max(q.x,q.y),0.) - r; }
-vec3 feed(vec2 p){ return texture2D(uFeed, clamp(p / uView, 0., 1.)).rgb; }
+// 玻璃取样严格限制在 dock 带内：任何模糊/折射/色散采样点的 y 都钳制到底栏上下边界，
+// 物理上杜绝把上方清单表格内容卷进玻璃里（如"拓维信息"被吸进透镜）。
+vec3 feed(vec2 p){
+  float yMin = uBar.y - uBar.zw.y * .5, yMax = uBar.y + uBar.zw.y * .5;
+  vec2 q = vec2(p.x, clamp(p.y, yMin, yMax));
+  return texture2D(uFeed, clamp(q / uView, 0., 1.)).rgb;
+}
 vec3 feedB(vec2 p, float b){
   if (b < .5) return feed(p);
   vec3 s = vec3(0.);
@@ -43,7 +49,8 @@ void glass(vec2 p, out vec3 col, out float alpha){
   float d = barD(p);
   float cover = clamp(.5 - d, 0., 1.);     // 胶囊内=1，边缘=0
   alpha = cover;
-  vec3 g = feedB(p - normalize(vec2(barD(p+vec2(.5,0.))-barD(p-vec2(.5,0.)),barD(p+vec2(0.,.5))-barD(p-vec2(0.,.5)))+1e-6) * pow(1.-clamp(-d/12.,0.,1.),2.) * uBarP.w, uBarP.z);
+  // dock 玻璃底只用自身浅色与图标，不采样整页截图，杜绝表格内容透进玻璃
+  vec3 g = uTint;
   g = mix(g, uTint, uBarP.y);
   float sd = sdPill(p - vec2(uSel.x,uBar.y), uSel.yz*.5, uSel.z*.5);
   g = mix(g, uSelC, uSel.w*(1.-smoothstep(-.7,.7,sd)));
@@ -73,11 +80,20 @@ void main(){
       vec2 q=uLens.xy+(p-uLens.xy)/mix(1.,uLensP.y,A);
       vec2 off=-n*k*uLensP.z*A;
       vec2 ca=-n*k*uLensP.w*A;
-      vec3 g=vec3(feed(q+off+ca).r, feed(q+off).g, feed(q+off-ca).b);
-      g=g*1.04+.03*A;
+      // 透镜只采样 dock 自身（浅色玻璃底 + 按钮图标），绝不采样整页截图，
+      // 否则会把滚动到 dock 背后的表格内容（如股票名）放大卷进透镜。
+      vec3 g = uTint;
+      vec2 sq = q + off + ca;
+      vec2 ip2 = vec2((sq.x-uIconR.x)/(uIconR.y*5.), (sq.y-uIconR.z)/uIconR.w);
+      if (ip2.x>0.&&ip2.x<1.&&ip2.y>0.&&ip2.y<1.){
+        float w2 = selW(floor(ip2.x*5.));
+        vec4 a0=texture2D(uIcon,vec2(ip2.x,ip2.y*.5)), a1=texture2D(uIcon,vec2(ip2.x,.5+ip2.y*.5));
+        vec4 ic=mix(a0,a1,w2);
+        g=mix(g,ic.rgb,ic.a);
+      }
+      g=g*1.02+.02*A;
       float rim=1.-smoothstep(0.,1.6,-d), lt=clamp(dot(n,normalize(vec2(-.5,-1.))),0.,1.), rb=clamp(dot(n,normalize(vec2(.5,1.))),0.,1.);
       g=mix(g,vec3(1.),rim*A*(.25+.6*lt+.35*rb));
-      g=mix(g,vec3(.35),uLight*A*.35*(1.-smoothstep(0.,2.2,-d))*(1.-lt));
       float la=clamp(.5-d,0.,1.)*smoothstep(0.,.35,A);
       col=mix(col,g,la); alpha=max(alpha,la);
     }
