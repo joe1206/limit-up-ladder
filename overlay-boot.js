@@ -82,8 +82,8 @@
   function pt(e) { return { x: e.clientX, y: e.clientY }; }
   function syncHitRect() {
     var L = R.layout(sim.S.fl);
-    // 覆盖整个 dock 横条 + 透镜放大后的高度余量（透镜 84px > 底栏 62px）
-    var padY = 20, padX = 8;
+    // 严格贴合可见胶囊，不再向外扩张（否则上边沿外也能触发互动）
+    var padY = 0, padX = 0;
     hit.style.left = (L.x0 - padX) + 'px';
     hit.style.top = (L.cy - L.h / 2 - padY) + 'px';
     hit.style.width = (L.w + padX * 2) + 'px';

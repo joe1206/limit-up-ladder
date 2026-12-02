@@ -65,10 +65,8 @@ void glass(vec2 p, out vec3 col, out float alpha){
   }
   vec2 n = normalize(vec2(barD(p+vec2(.5,0.))-barD(p-vec2(.5,0.)),barD(p+vec2(0.,.5))-barD(p-vec2(0.,.5)))+1e-6);
   float rim=1.-smoothstep(0.,1.4,-d), lt=clamp(dot(n,normalize(vec2(-.4,-1.))),0.,1.);
-  // 边缘彩虹描边：色相随法线角度变化，越靠边越明显，叠一层白色保高光
-  float ang = atan(n.y, n.x)/6.28318 + .5;
-  vec3 edge = mix(vec3(1.), rainbow(ang), .75);
-  g = mix(g, edge, rim*uRim*(.25+.6*lt));
+  // 底栏外沿用白色高光（不加彩虹环，避免整条底栏描一圈彩色）
+  g = mix(g, vec3(1.), rim*uRim*(.25+.6*lt));
   col = g;
 }
 
@@ -122,7 +120,9 @@ void main(){
     else if(i===2){c.moveTo(cx-9,cy-6);c.lineTo(cx+9,cy-6);c.moveTo(cx-9,cy);c.lineTo(cx+9,cy);c.moveTo(cx-9,cy+6);c.lineTo(cx+6,cy+6);}
     else if(i===3){rr(c,cx-9,cy-9,7.5,7.5,1.5);c.moveTo(cx+1.5,cy-9);rr(c,cx+1.5,cy-9,7.5,7.5,1.5);c.moveTo(cx-9,cy+1.5);rr(c,cx-9,cy+1.5,7.5,7.5,1.5);c.moveTo(cx+1.5,cy+1.5);rr(c,cx+1.5,cy+1.5,7.5,7.5,1.5);}
     else{c.arc(cx,cy,9,0,7);c.moveTo(cx,cy-5);c.lineTo(cx,cy);c.lineTo(cx+5,cy+2);}
-    on?c.fill():c.stroke();
+    // 一律用 stroke：清单/梯队/归档都是开放路径，fill() 无可见效果会导致选中时图标消失
+    c.lineWidth = on ? 2.4 : 2;
+    c.stroke();
   }
   function makeIcons(slotW,rowH,dpr,font){
     const cv=document.createElement('canvas');cv.width=Math.round(slotW*SLOTS*dpr);cv.height=Math.round(rowH*2*dpr);
@@ -135,7 +135,8 @@ void main(){
     return cv;
   }
   function layout(vw,vh,float,inset){
-    const H=62,m=14*float, bottom=22*float+inset*float;
+    // 贴底：native 只留手势条安全区(inset)，浏览器预览留 6px；不再有悬浮留白
+    const H=62,m=14*float, bottom=(inset>0?inset:6)*float;
     const h=H+(1-float)*26, w=vw-2*m, cy=vh-bottom-h/2, iconTop=cy-h/2;
     return {cx:vw/2,cy,w,h,r:31*float+.01,rowH:H,iconTop,x0:m,slotW:w/SLOTS,barCy:iconTop+H/2};
   }
