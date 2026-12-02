@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style></head><body>
+<canvas id="c"></canvas>
+<script>
+(function(){var q=[];var sc=location.search.match(/[?&]sharecode=([^&]+)/);if(sc)q.push('sharecode='+encodeURIComponent(sc[1]));q.push('v='+Date.now());document.write('<script src="../data.js?'+q.join('&')+'"><\/script>');})();
+</script>
+<script src="paint.js"></script>
+<script>
+var VIEW=(location.search.match(/view=([a-z]+)/)||[])[1]||'home';
+var OFF=+(location.search.match(/off=([0-9]+)/)||[])[1]||0;
+var VW=390,VH=844,dpr=2,BUFFER=140,sliceH=VH+BUFFER;
+var HIST=window.LADDER_HISTORY||[],cur=window.LADDER_DATA||HIST[HIST.length-1];
+var c=document.getElementById('c');c.width=VW*dpr;c.height=sliceH*dpr;
+var total=GlassPaint.paint(VIEW,c,cur,HIST,VW,dpr,OFF); // 满dpr + 滚动偏移，只画视口切片
+document.title='VIEW:'+VIEW+' OFF:'+OFF+' TOTAL:'+Math.round(total)+' SLICE:'+sliceH;
+</script></body></html>

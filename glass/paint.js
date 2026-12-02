@@ -303,10 +303,13 @@
     return y + 16;
   }
 
-  function paint(view, canvas, data, history, VW, dpr) {
+  // offsetY：滚动偏移，内容整体上移，只把当前视口区间画进 canvas（视口切片）。
+  function paint(view, canvas, data, history, VW, dpr, offsetY) {
     const c = canvas.getContext('2d');
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = C.bg; c.fillRect(0, 0, VW, canvas.height / dpr);
+    const off = Math.max(0, Number(offsetY) || 0);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = C.bg; c.fillRect(0, 0, canvas.width, canvas.height); // 背景铺满物理像素
+    c.setTransform(dpr, 0, 0, dpr, 0, -off * dpr);                     // 内容按滚动偏移绘制
     c.textBaseline = 'alphabetic';
     let h;
     if (view === 'ladder') h = paintLadder(c, data, VW);

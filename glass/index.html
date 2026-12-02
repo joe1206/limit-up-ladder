@@ -79,26 +79,27 @@
   }
   sim = new GlassDock.DockSim(VW, VH);
 
-  // 业务长图 canvas：宽度 VW，高度按内容动态。
-  // 业务纹理用 1x 密度即可（玻璃透镜会放大/模糊，1x 足够且避免纹理超高）；
-  // 只有底层 WebGL 画布用 dpr 保证玻璃高光与描边锐利。
+  // 业务内容用"视口切片"渲染：纹理只存当前可见的一屏（+底部缓冲给透镜采样），
+  // 满 dpr 物理像素密度 → 屏幕内容 1:1 清晰；玻璃模糊只由着色器在 dock 区域产生。
+  // 纹理高度 = (VH + 底部缓冲) × dpr ≈ 1900px，远低于 4096 上限。
   feedCanvas = document.createElement('canvas');
-  var FEED_DPR = Math.min(dpr, 1.35);      // 业务纹理密度上限
-  var MAX_TEX = 4096;                       // 纹理像素安全上限
-  feedCanvas.width = Math.round(VW * FEED_DPR);
+  var BUFFER = 140;                         // 底部缓冲（透镜在 dock 处向下采样用）
+  var sliceH = VH + BUFFER;                 // 视口切片 CSS 高度
+  feedCanvas.width = Math.round(VW * dpr);
+  feedCanvas.height = Math.round(sliceH * dpr);
+  var totalContentH = 0;                     // 当前视图完整内容高度（CSS px），用于滚动边界
+  var probeCanvas = document.createElement('canvas');
+  probeCanvas.width = Math.round(VW * dpr); probeCanvas.height = Math.round(VH * dpr);
   function repaint(view) {
-    var probe = document.createElement('canvas');
-    probe.width = Math.round(VW * FEED_DPR); probe.height = Math.round(1600 * FEED_DPR);
-    var h = GlassPaint.paint(view, probe, current, history, VW, FEED_DPR);
-    // 纹理高度（CSS px）受-device上限约束；超出时业务内容会被压缩显示，需限制 FEED_DPR 反推
-    var cssH = Math.max(VH + 60, h);
-    var effDpr = FEED_DPR;
-    if (cssH * effDpr > MAX_TEX) effDpr = MAX_TEX / cssH; // 降密度保完整内容
-    feedCanvas.width = Math.round(VW * effDpr);
-    feedCanvas.height = Math.round(cssH * effDpr);
-    GlassPaint.paint(view, feedCanvas, current, history, VW, effDpr);
-    feedH = feedCanvas.height / effDpr;    // 传回 CSS 像素高度供着色器采样
+    // 用探测画布量出完整内容高度（视口高度足够容纳一屏布局）
+    totalContentH = GlassPaint.paint(view, probeCanvas, current, history, VW, dpr, 0);
+    feedH = sliceH;                          // 纹理只映射视口切片，不是整篇内容
     R.setFeedH(feedH);
+    refreshSlice(view);
+  }
+  function refreshSlice(view) {
+    // 按当前滚动偏移重绘可见切片；玻璃透镜下方内容也随之更新
+    GlassPaint.paint(view, feedCanvas, current, history, VW, dpr, scroll);
     R.setFeed(feedCanvas);
   }
   repaint('home');
@@ -147,18 +148,24 @@
   canvas.addEventListener('wheel', function (e) { scroll += e.deltaY; e.preventDefault(); }, { passive: false });
 
   // 视图切换后同步底部图标（供程序化 select）
-  function gotoView(i) { sim.select(i); lastIdx = i; repaint(VIEWS[i]); scroll = 0; showTip(VIEW_NAMES[i], 900); }
+  function gotoView(i) { sim.select(i); lastIdx = i; repaint(VIEWS[i]); scroll = 0; lastDrawnScroll = -1; showTip(VIEW_NAMES[i], 900); }
 
   /* ───────── 渲染循环 ───────── */
-  var prev = performance.now();
+  var prev = performance.now(), lastDrawnScroll = -1;
   function loop(now) {
     var dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (mode !== 'scroll') { scroll += sv * dt; sv *= Math.exp(-dt * 3.5); }
-    var maxScroll = Math.max(0, feedH - VH);
+    var maxScroll = Math.max(0, totalContentH - VH + BUFFER);
     if (scroll < 0) { scroll *= 0.8; sv = 0; }
     if (scroll > maxScroll) { scroll = maxScroll + (scroll - maxScroll) * 0.8; sv = 0; }
+    // 滚动变化超过 0.75px 才重绘可见切片（避免每帧重绘整屏文字）
+    if (Math.abs(scroll - lastDrawnScroll) > 0.75) {
+      refreshSlice(VIEWS[lastIdx]);
+      lastDrawnScroll = scroll;
+    }
     sim.step(dt);
-    R.render(sim.view(scroll));
+    // 切片已按 scroll 偏移绘制，着色器 uScroll 固定 0（不再二次偏移采样）
+    R.render(sim.view(0));
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
