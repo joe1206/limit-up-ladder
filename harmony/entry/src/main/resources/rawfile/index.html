@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="alternate icon" href="favicon.ico" />
-  <title>涨停天梯 · 2026-11-26</title>
+  <title>涨停天梯</title>
   <style>
     :root {
       --paper: #f7f3ec;
@@ -304,6 +304,8 @@
     .bar-label { margin-top: 8px; font-size: 10px; font-weight: 700; color: var(--ink-soft); white-space: nowrap; }
 
     html[data-native="1"] .shell { padding-top: 0; padding-bottom: 0; }
+    /* H5 液态玻璃 dock 接管底栏时，为内容留出底部空间避免被玻璃遮挡 */
+    html[data-native="1"][data-glassdock="1"] .shell { padding-bottom: 104px; }
     html[data-native="1"] .topbar {
       position: sticky;
       top: 0;
@@ -620,6 +622,52 @@
 
     .chip.active { border-color: var(--red); color: var(--red); background: var(--red-soft); }
 
+    .theme-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 18px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
+    }
+    .theme-tab {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      padding: 8px 20px;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .theme-tab.active { color: #fff; background: linear-gradient(135deg, var(--red), var(--red-deep)); }
+    .theme-tab.active.ebb { background: linear-gradient(135deg, #2f8f7a, #1c6b5c); }
+    .ebb-card { border-color: #bfe3d9; background: linear-gradient(135deg, #f4fbf8, #fff); }
+    .ebb-badge { background: #dcefe9; color: #1c6b5c; }
+    .ebb-track {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .ebb-from { color: #9b8c83; text-decoration: line-through; }
+    .ebb-arrow { color: #b6a89d; }
+    .ebb-to { color: #1c6b5c; font-weight: 700; }
+    .ebb-drop {
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcefe9;
+      color: #1c6b5c;
+      font-weight: 800;
+    }
+
     .theme-summary {
       display: flex;
       flex-wrap: wrap;
@@ -808,7 +856,21 @@
     .tier-badge.level-2 { background: linear-gradient(150deg, #8f6a5d, #5b4038); }
     .tier-badge.level-1 { background: linear-gradient(150deg, #7d766e, #514a45); }
 
-    .tier-badge strong { font-size: 25px; line-height: 1.1; letter-spacing: 0.04em; }
+    .tier-badge strong { font-size: 25px; line-height: 1.1; letter-spacing: 0.04em; white-space: nowrap; }
+    .tier-badge .tier-count {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      font-size: 11px;
+      font-weight: 800;
+      font-style: normal;
+      line-height: 1.5;
+      letter-spacing: 0;
+      vertical-align: 3px;
+      white-space: nowrap;
+    }
     .tier-badge span { margin-top: 6px; font-size: 11px; opacity: 0.82; letter-spacing: 0.1em; }
 
     .stock-grid {
@@ -1235,7 +1297,7 @@
       }
 
       var isNativeApp = document.documentElement.dataset.native === "1";
-      var state = { view: isNativeApp ? "home" : "ladder", query: "", level: "all" };
+      var state = { view: isNativeApp ? "home" : "ladder", query: "", level: "all", themeTab: "attack" };
       var content = document.getElementById("content");
       var chips = document.getElementById("chips");
       var archiveModal = document.getElementById("archiveModal");
@@ -1464,21 +1526,40 @@
 
       function renderTheme() {
         var GROUP_RULES = [
+          { name: "稀土永磁", note: "稀土价格近期上涨，机器人拉动磁材需求", words: ["稀土", "永磁", "磁材", "钕铁硼", "磁组件", "粉末冶金"] },
+          { name: "北斗导航", note: "力箭一号一箭3星发射天罡卫星，低轨导航增强；商业航天事件催化", words: ["北斗", "卫星导航", "卫星互联网", "车载模组", "商业航天"] },
+          { name: "电力储能", note: "Bloom Energy大涨，SpaceX拟采用其燃料电池，SOFC与电力链受关注", words: ["SOFC", "燃料电池", "水电", "绿电", "供热特许", "供热", "绿电交易", "电力设备", "火电"] },
           { name: "玄学概念", note: "跨行业名字玄学炒作，重点看梯队是否延续", words: ["玄学概念", "祈福", "字辈", "东方系"] },
-          { name: "医药医疗", note: "流感、创新药与医药商业方向轮动", words: ["抗流感", "流感", "创新药", "血竭", "医药", "医疗", "疫苗", "生物制品", "中药", "化学制药", "原料药", "CDMO", "细胞与基因治疗", "阿尔茨海默", "脑机接口", "酶制剂", "创口贴", "科研试剂"] },
-          { name: "半导体产业链", note: "AI硬件需求持续，芯片与PCB方向扩散", words: ["半导体", "芯片", "存储", "先进封装", "光刻胶", "光刻机", "PCB", "HDI", "先进光源", "CPO", "光模块", "电子元件", "MicroLED", "硅基OLED", "折叠屏铰链", "长春光机所", "荣耀", "HBM", "电子化学品", "端侧AI", "光通信", "覆铜板", "高速连接器", "石英晶体", "电子皮肤", "洁净室", "集成电路", "晶圆", "硅片", "碳化硅", "磷化铟", "铌酸锂", "砷化镓", "MLCC", "封装基板", "电子布", "电子特气", "溅射靶材", "玻璃基板", "印制电路板", "电路板", "磁性元器件", "偏光片", "硅光", "OCS", "铪", "锆", "高纯铟", "小金属", "白银", "黄金", "金属镍", "铜基材料", "六氟化钨", "聚乳酸", "环氧丙烷", "环氧树脂", "电子级", "铟"] },
+          { name: "医药医疗", note: "生物制造产业十五五规划+创新药三期数据，医药与合成生物活跃", words: ["抗流感", "流感", "创新药", "血竭", "医药", "医疗", "疫苗", "生物制品", "中药", "化学制药", "原料药", "CDMO", "细胞与基因治疗", "细胞免疫", "细胞存储", "合成生物", "阿尔茨海默", "脑机接口", "酶制剂", "创口贴", "科研试剂", "兽药", "甜味剂"] },
+          { name: "半导体产业链", note: "AI硬件需求持续，芯片与PCB方向扩散", words: ["半导体", "芯片", "存储", "先进封装", "光刻胶", "光刻机", "PCB", "HDI", "先进光源", "CPO", "光模块", "电子元件", "MicroLED", "硅基OLED", "折叠屏铰链", "长春光机所", "荣耀", "HBM", "电子化学品", "端侧AI", "光通信", "覆铜板", "高速连接器", "石英晶体", "电子皮肤", "洁净室", "集成电路", "晶圆", "硅片", "碳化硅", "磷化铟", "铌酸锂", "砷化镓", "MLCC", "封装基板", "电子布", "电子特气", "溅射靶材", "玻璃基板", "印制电路板", "电路板", "磁性元器件", "偏光片", "硅光", "OCS", "铪", "锆", "高纯铟", "小金属", "白银", "黄金", "金属镍", "铜基材料", "六氟化钨", "聚乳酸", "环氧丙烷", "环氧树脂", "电子级", "铟", "复合铜箔", "铜箔", "HVLP", "高速数据线", "电解电容", "铟靶", "靶材"] },
           { name: "机器人", note: "马斯克Optimus预期催化，机器人产业链反复活跃", words: ["机器人", "人形机器人", "减速器", "柔性自动化", "物理AI", "伺服", "具身智能", "灵巧手", "滚珠丝杠", "行星滚柱丝杠", "六维力传感", "机器视觉", "传感器", "光栅传感", "柔性传感", "工业母机", "数控机床", "机床", "丝杠", "3D打印", "自动化"] },
           { name: "国产算力", note: "算力租赁、数据中心与华为昇腾方向", words: ["算力", "数据中心", "东数西算", "华为昇腾", "华为算力", "智算", "液冷", "超节点", "服务器", "华为欧拉", "开源鸿蒙", "鸿蒙", "华为盘古", "盘古", "燧原", "中国电子云", "国产CPU", "海光", "数据库", "数据要素", "数据安全", "星闪", "6G", "IT服务", "软件开发", "通信服务", "光纤光缆", "智能电网", "电网设备", "电力", "UPS电源", "储能", "核聚变电源", "四代核电", "空调压缩机", "空冷器", "电磁线", "电连接", "电源", "华为合作", "高德合作"] },
           { name: "AI应用", note: "AIGC商业化验证落地，短剧传媒与AI眼镜方向活跃", words: ["AI应用", "AIGC", "短剧", "传媒", "游戏", "漫剧", "词元", "出版", "AI眼镜", "AI影视", "影视", "电影院线", "院线", "AI安全", "AI教育", "AI玩具", "AI营销", "AI金融", "AI智能体", "人工智能", "AI", "数字营销", "智慧教育", "金融科技", "银行核心系统", "保险IT", "证券", "金融信息服务", "数据安全", "数字"] },
-          { name: "大消费", note: "食品饮料、零售电商与美好寓意方向", words: ["零售", "食品", "饮料", "白酒", "免税", "百货", "商贸", "美好寓意", "预制菜", "休闲食品", "家电", "小家电", "厨电", "厨房小家电", "清洁电器", "消费电子", "皮革", "皮鞋", "皮具", "毛毯", "服装", "职业装", "定制家居", "家居", "黑色食养", "冰雪旅游", "冰雪经济", "冰雪产业", "冰雪工程"] },
+          { name: "大消费", note: "食品饮料、零售电商与美好寓意方向", words: ["零售", "食品", "饮料", "白酒", "乳业", "乳制品", "免税", "百货", "商贸", "美好寓意", "预制菜", "休闲食品", "家电", "小家电", "厨电", "厨房小家电", "清洁电器", "消费电子", "皮革", "皮鞋", "皮具", "毛毯", "服装", "职业装", "定制家居", "家居", "黑色食养", "冰雪旅游", "冰雪经济", "冰雪产业", "冰雪工程"] },
           { name: "大农业", note: "生猪价格与水产养殖方向异动", words: ["农牧饲渔", "养殖", "生猪", "猪肉", "水产", "农业", "种业", "种子", "玉米", "种植", "饲料", "海参", "农药", "远洋捕捞", "蓝藻治理", "聚乳酸"] },
           { name: "化工", note: "甲醇尿素等基础化工品价格齐升", words: ["化工", "甲醇", "尿素", "化学原料", "化肥", "染料", "氯化", "钛白粉", "光引发剂", "铬盐", "长链二元酸", "环氧丙烷", "BOPP", "电工膜", "橡胶", "玻纤", "先进陶瓷", "锆基材料", "铜基材料", "MOFs材料", "纳米炭铁", "高速电子树脂"] },
           { name: "能源", note: "天然气与油气链的方向轮动", words: ["天然气", "石油", "油气", "能源", "燃气轮机", "氢能", "光伏", "储能电池", "固态电池", "硅碳负极", "真空灭弧室", "煤炭", "石化仓储", "铀资源", "核聚变", "核电"] },
           { name: "军工", note: "航空军工方向的事件驱动", words: ["军工", "航空", "商业航天", "卫星互联网", "低空", "防空预警", "雷达", "无人飞行平台", "中国航展", "民爆", "盾构机"] },
           { name: "汽车链", note: "汽车零部件与内饰方向", words: ["汽车内饰", "汽车零部件", "汽车", "无人驾驶", "智能车灯", "轨交", "轨道交通", "轨交装备", "TOD轨道物业", "电梯", "轨道扣件", "eSIM"] },
-          { name: "地产基建", note: "地产与基建链的低位轮动", words: ["房地产", "建筑", "基建", "装饰", "工程设计", "PCCP管道", "物料输送", "通用设备", "专用设备", "玻璃基板"] },
-          { name: "摘帽重组", note: "摘帽、重组与股权变更类事件驱动", words: ["摘帽", "撤销风险警示", "撤销退市", "重组", "资产重组", "股权转让", "股份转让", "协议转让", "控制权变更", "要约收购", "收购", "回购", "增持", "员工持股", "股权激励", "资产剥离", "资产注入", "换股吸并", "重整", "复牌", "定增", "董事会换届", "聘任", "组织变革", "解除冻结", "地天板", "超跌反弹", "涨价", "项目定点"] }
+          { name: "地产基建", note: "地产与基建链的低位轮动", words: ["房地产", "建筑", "基建", "装饰", "工程设计", "PCCP管道", "物料输送", "通用设备", "专用设备", "玻璃基板", "物业", "公建物业"] },
+          { name: "摘帽重组", note: "摘帽、重组与股权变更类事件驱动", words: ["摘帽", "撤销风险警示", "撤销退市", "重组", "资产重组", "股权转让", "股份转让", "协议转让", "控制权变更", "要约收购", "收购", "回购", "增持", "员工持股", "股权激励", "资产剥离", "资产注入", "换股吸并", "重整", "复牌", "定增", "董事会换届", "聘任", "组织变革", "解除冻结", "地天板", "超跌反弹", "涨价", "项目定点", "并购"] }
         ];
+
+        // 当日消息面核对后的归类覆盖：查证真实催化后，覆盖概念词匹配结果。
+        // 用法：按日期登记 { 股票名: 归组名 }，仅对当天归档生效；每天查完消息面后更新此处。
+        // 遵循流程：完整度高的题材按正常分类；其他题材先查当日新消息/持续发酵再归类；相近题材归一类。
+        var DRIVER_OVERRIDE = {
+          "2026-12-01": {
+            // 力箭一号一箭3星发射天罡卫星（低轨导航增强）→ 商业航天/卫星催化
+            "司南导航": "北斗导航", "波导股份": "北斗导航",
+            // 九菱科技为稀土永磁成分股当日30cm涨停，概念词"通用设备"未体现真实驱动
+            "九菱科技": "稀土永磁",
+            // SpaceX 4.3GW Bloom 燃料电池订单，SOFC核心受益（先导基电电解质片/连接体、振华股份金属铬）
+            "先导基电": "电力储能", "振华股份": "电力储能",
+            // 三星电机拒绝苹果MLCC降价，相近题材：铝电解电容/超级电容归入MLCC电容链
+            "祥和实业": "半导体产业链"
+          }
+        };
 
         function groupOf(theme) {
           for (var i = 0; i < GROUP_RULES.length; i++) {
@@ -1488,6 +1569,30 @@
             }
           }
           return { name: "其他概念", note: "尚未归入主线题材的个股", words: [] };
+        }
+
+        // 泛化标签：这些词命中不代表真实驱动方向，匹配时剔除，避免"回购/增持"把所有票吸进摘帽重组
+        var GENERIC_DRIVERS = ["回购", "回购完成", "回购进展", "回购贷款", "增持", "股权激励", "员工持股", "战略合作", "对外投资", "临时股东会", "高管增持", "控股股东增持"];
+
+        // 结合当日涨停原因串综合判断分组
+        // 流程优先级：①当日消息面核对覆盖 > ②主概念(primaryTheme)优先 > ③完整原因串深挖
+        // 主概念优先：保住高标主线不被次要词带偏；无法归类时才用完整串（剔除泛化词）。
+        function groupOfStock(stock, date) {
+          // ①当日消息面核对后的覆盖（最高优先级）
+          var override = DRIVER_OVERRIDE[date] || {};
+          if (override[stock.name]) {
+            var forced = GROUP_RULES.filter(function (r) { return r.name === override[stock.name]; })[0];
+            if (forced) return forced;
+          }
+          // ②主概念优先
+          var primary = String(stock.primaryTheme || "");
+          var byPrimary = groupOf(primary);
+          if (byPrimary.name !== "其他概念") return byPrimary;
+          // ③完整原因串深挖（剔除泛化词）
+          var full = String(stock.theme || "");
+          var clean = full;
+          GENERIC_DRIVERS.forEach(function (w) { clean = clean.split(w).join("+"); });
+          return groupOf(clean);
         }
 
         function maxLevel(levels) {
@@ -1522,22 +1627,26 @@
                 code: stock.code,
                 level: tierItem.level,
                 reason: stock.theme || "",
-                time: stock.limitTime || ""
+                time: stock.limitTime || "",
+                theme: stock.theme || "",
+                primaryTheme: concept
               });
             });
           });
 
+          // 按当日驱动重新归类：逐股票扫描完整涨停原因串，而非仅按首个概念词
           var groups = {};
           Object.keys(map).forEach(function (key) {
             var item = map[key];
-            var rule = groupOf(item.name);
-            if (!groups[rule.name]) {
-              groups[rule.name] = { name: rule.name, note: rule.note, stocks: [], levels: {}, concepts: [], isNew: false };
-            }
-            groups[rule.name].stocks = groups[rule.name].stocks.concat(item.stocks);
-            groups[rule.name].concepts.push(item.name);
-            Object.keys(item.levels).forEach(function (level) {
-              groups[rule.name].levels[level] = (groups[rule.name].levels[level] || 0) + item.levels[level];
+            // 同一 concept 下的股票可能因完整原因串不同而归入不同驱动组，逐只判断
+            item.stocks.forEach(function (stock) {
+              var rule = groupOfStock(stock, source.meta && source.meta.date);
+              if (!groups[rule.name]) {
+                groups[rule.name] = { name: rule.name, note: rule.note, stocks: [], levels: {}, concepts: [], isNew: false };
+              }
+              groups[rule.name].stocks.push(stock);
+              if (groups[rule.name].concepts.indexOf(key) === -1) groups[rule.name].concepts.push(key);
+              groups[rule.name].levels[stock.level] = (groups[rule.name].levels[stock.level] || 0) + 1;
             });
           });
 
@@ -1580,11 +1689,13 @@
         var fullCount = groupList.filter(function (group) { return groupStatus(group).label === "梯队完整"; }).length;
         var singleCount = groupList.filter(function (group) { return groupStatus(group).label === "独苗"; }).length;
 
-        var cards = groupList.map(function (group) {
+        // 通用题材卡片渲染：进攻题材与退潮题材（当日仍有涨停者）共用，含连板梯队与个股
+        function conceptCard(group, extraBadge) {
           var status = groupStatus(group);
           var isNew = Boolean(group.isNew);
           var badges = '<span class="chain-badge ' + status.cls + '">' + status.label + '</span>' +
-            (isNew ? '<span class="chain-badge new-badge"><span>新增</span></span>' : '');
+            (isNew ? '<span class="chain-badge new-badge"><span>新增</span></span>' : '') +
+            (extraBadge || '');
           var chain = [6, 5, 4, 3, 2, 1].map(function (level) {
             var label = level === 1 ? "首板" : level + "连板";
             var count = group.levels[level] || 0;
@@ -1598,7 +1709,7 @@
           if (group.stocks.length > 14) {
             stocks += '<span class="stock-chip">+' + (group.stocks.length - 14) + "</span>";
           }
-          return '<article class="concept-card">' +
+          return '<article class="concept-card' + (extraBadge ? ' ebb-card' : '') + '">' +
             '<div class="concept-head">' +
               '<div><div class="concept-name">' + escapeHtml(group.name) + '</div>' +
               '<div class="concept-count">' + group.stocks.length + ' 只 · 连板 ' + connectedCount(group) +
@@ -1609,14 +1720,98 @@
             '<div class="chain">' + chain + '</div>' +
             '<div class="stock-chips">' + stocks + '</div>' +
           '</article>';
+        }
+
+        var cards = groupList.map(function (group) { return conceptCard(group); }).join("");
+
+        // —— 退潮题材：基于最近若干交易日归档，识别由强转弱的题材组（纯数据推导，不写死）——
+        // 当前各组的强度（数量 / 最高板）
+        function strengthOf(dayData) {
+          var result = {};
+          buildGroups(dayData, null).forEach(function (group) {
+            result[group.name] = {
+              n: group.stocks.length,
+              max: maxLevel(group.levels),
+              levels: group.levels,
+              note: group.note
+            };
+          });
+          return result;
+        }
+        var lookback = history.slice(-5); // 含当日最近 5 个交易日
+        var cur = strengthOf(data);
+        var peakN = {}, peakMax = {}; // 数量峰值、高度峰值分别取各自最大值
+        lookback.forEach(function (dayData) {
+          var s = strengthOf(dayData);
+          Object.keys(s).forEach(function (name) {
+            if (!peakN[name] || s[name].n > peakN[name].v) {
+              peakN[name] = { v: s[name].n, date: dayData.meta.date };
+            }
+            if (!peakMax[name] || s[name].max > peakMax[name].v) {
+              peakMax[name] = { v: s[name].max, date: dayData.meta.date };
+            }
+          });
+        });
+        // 退潮判定（以连板高度断层为主信号，避免涨停潮日基数干扰）：
+        // 峰值曾形成梯队(≥3板)或有一定体量(≥5只)，且当前高度断层≥2板 / 数量腰斩 / 已无涨停；
+        // 同时排除当日仍是梯队完整、中位梯队或高度未回落的强组。
+        var ebbList = Object.keys(peakN).map(function (name) {
+          var pn = peakN[name], pm = peakMax[name] || { v: 0, date: pn.date };
+          var c = cur[name] || { n: 0, max: 0, levels: {}, note: (GROUP_RULES.filter(function (r) { return r.name === name; })[0] || {}).note || "曾活跃题材" };
+          var dropRatio = pn.v ? (pn.v - c.n) / pn.v : 0;
+          var levelDrop = pm.v - c.max;
+          // 当日仍强：梯队完整 / 中位梯队 / 最高板未回落
+          var stillStrong = !!(c.levels[1] && c.levels[2] && c.levels[3]) ||
+                            !!(c.levels[2] && c.levels[3]) || c.max >= pm.v;
+          var hadBase = pm.v >= 3 || pn.v >= 5;
+          var weakened = levelDrop >= 2 || dropRatio >= 0.7 || c.n === 0;
+          var isEbbing = hadBase && weakened && !stillStrong;
+          return {
+            name: name, note: c.note, peakN: pn.v, peakMax: pm.v, peakDate: pn.date,
+            curN: c.n, curMax: c.max, dropRatio: dropRatio, levelDrop: levelDrop,
+            isEbbing: isEbbing
+          };
+        }).filter(function (x) { return x.isEbbing; }).sort(function (a, b) {
+          return (b.levelDrop - a.levelDrop) || (b.dropRatio - a.dropRatio) || (b.peakN - a.peakN);
+        });
+
+        var ebbCards = ebbList.map(function (item) {
+          var dropPct = Math.round(item.dropRatio * 100);
+          var ebbBadge = '<span class="chain-badge ebb-badge">退潮</span>';
+          // 当日仍有涨停的退潮题材：用完整卡片列出连板梯队与个股
+          var liveGroup = groupList.filter(function (g) { return g.name === item.name; })[0];
+          if (liveGroup) {
+            return conceptCard(liveGroup, ebbBadge);
+          }
+          // 当日已无涨停：简略退潮卡
+          return '<article class="concept-card ebb-card">' +
+            '<div class="concept-head">' +
+              '<div><div class="concept-name">' + escapeHtml(item.name) + '</div>' +
+              '<div class="concept-count">峰值 ' + item.peakN + ' 只 / ' + item.peakMax + ' 板（' + escapeHtml(item.peakDate) + '）</div></div>' +
+              '<div class="concept-badges">' + ebbBadge + '</div>' +
+            '</div>' +
+            '<div class="ebb-track"><span class="ebb-from">峰值 ' + item.peakN + '只</span>' +
+              '<span class="ebb-arrow">→</span><span class="ebb-to">当日已无涨停</span>' +
+              (dropPct > 0 ? '<span class="ebb-drop">-' + dropPct + '%</span>' : '') + '</div>' +
+            '<div class="concept-note">' + escapeHtml(item.note || "前期活跃题材，资金热度回落") + '</div>' +
+          '</article>';
         }).join("");
 
-        return '<div class="theme-summary">' +
+        // 题材视图内切换按钮：进攻题材 / 退潮题材（点击切换，不同时展示）
+        var tabHtml = '<div class="theme-tabs" role="group" aria-label="题材分类切换">' +
+            '<button type="button" class="theme-tab' + (state.themeTab === "attack" ? " active" : "") + '" data-themetab="attack">进攻题材</button>' +
+            '<button type="button" class="theme-tab' + (state.themeTab === "ebb" ? " active ebb" : "") + '" data-themetab="ebb">退潮题材</button>' +
+          '</div>';
+        var attackHtml = '<div class="theme-summary">' +
             '<span class="theme-summary-item">题材组 <b>' + groupList.length + '</b></span>' +
             '<span class="theme-summary-item">梯队完整 <b>' + fullCount + '</b></span>' +
             '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
           '</div>' +
           '<div class="concept-grid">' + cards + '</div>';
+        var ebbHtml = ebbCards
+            ? '<div class="concept-grid">' + ebbCards + '</div>'
+            : '<div class="empty">近期暂无明显退潮题材。</div>';
+        return tabHtml + (state.themeTab === "ebb" ? ebbHtml : attackHtml);
       }
 
       function symbolOf(code) {
@@ -1995,12 +2190,10 @@
         ctx.clearRect(0, 0, klineCanvas.width, klineCanvas.height);
 
         try {
-          var url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + symbol + ",day,,,220,qfq";
-          var response = await fetch(url);
-          if (!response.ok) throw new Error("HTTP " + response.status);
-          var json = await response.json();
-          var payload = (json.data || {})[symbol] || {};
-          var rows = payload.qfqday || payload.day || [];
+          // 主源：东方财富 JSONP（支持跨域；腾讯 web.ifzq.gtimg.cn 已被 WAF 拦截返回 501）
+          var code = String(stock.code || "");
+          var market = (code.charAt(0) === "6") ? "1" : "0"; // 沪市=1，深市/北交所=0
+          var rows = await fetchKlineEastmoney(market + "." + code);
           if (!rows.length) throw new Error("暂无日K数据");
           var last = rows[rows.length - 1];
           var prev = rows.length > 1 ? rows[rows.length - 2] : null;
@@ -2015,8 +2208,38 @@
         }
       }
 
+      // 东方财富 K线 JSONP：用 script 标签跨域加载，绕开 CORS；返回 drawKline 所需的
+      // [日期, 开, 收, 高, 低, 量] 数组（fqt=1 前复权，klt=101 日K）。
+      function fetchKlineEastmoney(secid) {
+        return new Promise(function (resolve, reject) {
+          var cbName = "__klineCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+          var script = document.createElement("script");
+          var timer = setTimeout(function () { cleanup(); reject(new Error("K线请求超时")); }, 12000);
+          function cleanup() {
+            clearTimeout(timer);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+          window[cbName] = function (json) {
+            cleanup();
+            try {
+              var klines = (json && json.data && json.data.klines) || [];
+              var rows = klines.map(function (line) {
+                var p = String(line).split(",");
+                return [p[0], Number(p[1]), Number(p[2]), Number(p[3]), Number(p[4]), Number(p[5])];
+              });
+              resolve(rows);
+            } catch (e) { reject(new Error("K线数据解析失败")); }
+          };
+          script.onerror = function () { cleanup(); reject(new Error("K线网络错误")); };
+          script.src = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secid +
+            "&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end=20500101&lmt=220&cb=" + cbName;
+          document.head.appendChild(script);
+        });
+      }
+
       function renderHead() {
-        document.title = data.meta.title + " · " + data.meta.date;
+        document.title = "涨停天梯";
         document.getElementById("heroDate").textContent = data.meta.date;
         document.getElementById("heroWeekday").textContent = data.meta.weekday + " · 收盘后整理";
         document.getElementById("heroSubtitle").textContent = data.reference || "连板高度 · 题材分布 · 晋级结构";
@@ -2093,7 +2316,7 @@
           }).join("");
           return '<section class="tier">' +
             '<div class="tier-badge level-' + escapeHtml(tier.level) + '">' +
-              '<strong>' + escapeHtml(tier.label) + '</strong><span>' + escapeHtml(tier.caption || "") + '</span>' +
+              '<strong>' + escapeHtml(tier.label) + '</strong><span><em class="tier-count">' + tier.stocks.length + '只</em>' + escapeHtml(tier.caption || "") + '</span>' +
             '</div>' +
             '<div class="stock-grid">' + cards + '</div>' +
           '</section>';
@@ -2226,6 +2449,12 @@
       });
 
       content.addEventListener("click", function (event) {
+        var themeTab = event.target.closest(".theme-tab[data-themetab]");
+        if (themeTab) {
+          state.themeTab = themeTab.getAttribute("data-themetab");
+          render();
+          return;
+        }
         var latest = event.target.closest(".archive-latest");
         if (latest) {
           openArchive("__latest__");
@@ -2456,5 +2685,10 @@
       } catch (error) {}
     })();
   </script>
+
+  <!-- 液态玻璃 dock 覆盖层：业务 DOM 保持原样，仅底部叠加透明 WebGL 玻璃 -->
+  <script src="html2canvas.min.js"></script>
+  <script src="glass-overlay.js"></script>
+  <script src="overlay-boot.js"></script>
 </body>
 </html>
