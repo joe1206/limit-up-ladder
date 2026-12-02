@@ -83,10 +83,11 @@ void glass(vec2 p, out vec3 col, out float alpha){
   float rim=1.-smoothstep(0.,1.4,-d), lt=clamp(dot(n,normalize(vec2(-.4,-1.))),0.,1.);
   // 底栏外沿用白色高光（不加彩虹环，避免整条底栏描一圈彩色）
   g = mix(g, vec3(1.), rim*uRim*(.25+.6*lt));
-  // 滑块左右透光晕：颜色 = 滑块所在按钮的主题色（uGlowCol），不是硬编码彩虹
-  float gx=abs(p.x-uWaist.x);
-  float halo=exp(-gx*gx/(uBar.z*.055)) * uWaist.w * cover;
-  g=mix(g, uGlowCol, halo*.75);
+  // 滑块透光晕：围绕滑块中心的椭圆柔光（x、y 双向衰减，不再是贯穿底栏的竖柱）
+  // 颜色 = 滑块所在按钮主题色；只在滑动过程中随 uWaist.w 增强，停住后淡出
+  vec2 sp = vec2(p.x-uWaist.x, p.y-uBar.y);
+  float halo = exp(-(sp.x*sp.x/(28.*28.) + sp.y*sp.y/(20.*20.))) * uWaist.w * cover;
+  g = mix(g, uGlowCol, halo*.7);
   col = g;
 }
 
@@ -240,8 +241,9 @@ void main(){
       const a=Math.max(0,S.amt),st=P.follow?Math.min(.35,Math.abs(S.vel)*P.stretch)*Math.min(1,a*1.5):0;
       const lw=(P.selW+(P.lensW-P.selW)*a)*(1+st),lh=(P.selH+(P.lensH-P.selH)*a)*(1-st*.45),o=P.optics?1:0;
       // 腰部收窄只在「滑动过程中」发生：由速度驱动，滑到按钮停住后速度衰减→归零→恢复原状
-      const waistAmt=Math.min(1,Math.abs(S.vel)*P.stretch*1.8);
-      return{float:S.fl,selX:S.x,selW:P.selW,selH:P.selH,selA:Math.max(0,1-a*1.6),lensX:S.x,lensW:lw,lensH:lh,lensA:Math.min(1,a),mag:o?P.mag:1,refr:o?P.refr:0,disp:o?P.disp:0,sw:S.sw.slice(),blur:4,barRefr:6,waistX:S.x,waistAmt:waistAmt,waistPx:11,glow:Math.max(0.7,a)};
+      const moveSig=Math.min(1,Math.abs(S.vel)*0.004);   // 速度→强度，放大到滑动即明显
+      const waistAmt=moveSig;
+      return{float:S.fl,selX:S.x,selW:P.selW,selH:P.selH,selA:Math.max(0,1-a*1.6),lensX:S.x,lensW:lw,lensH:lh,lensA:Math.min(1,a),mag:o?P.mag:1,refr:o?P.refr:0,disp:o?P.disp:0,sw:S.sw.slice(),blur:4,barRefr:6,waistX:S.x,waistAmt:waistAmt,waistPx:14,glow:moveSig};
     };
     this.slotX=slotX;this.nearest=nearest;
   }
