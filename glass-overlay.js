@@ -71,8 +71,11 @@ void glass(vec2 p, out vec3 col, out float alpha){
   // dock 玻璃底只用自身浅色与图标，不采样整页截图，杜绝表格内容透进玻璃
   vec3 g = uTint;
   g = mix(g, uTint, uBarP.y);
+  // 滑块（选中胶囊）：高度大于长条，凸出长条上下沿。它有自己的 alpha，不被长条 cover 限制。
   float sd = sdPill(p - vec2(uSel.x,uBar.y), uSel.yz*.5, uSel.z*.5);
-  g = mix(g, uSelC, uSel.w*(1.-smoothstep(-.7,.7,sd)));
+  float selCover = clamp(.5 - sd, 0., 1.) * uSel.w;
+  g = mix(g, uSelC, selCover);
+  alpha = max(alpha, selCover);   // 滑块凸出长条部分的 alpha
   vec2 ip = vec2((p.x-uIconR.x)/(uIconR.y*5.), (p.y-uIconR.z)/uIconR.w);
   if (ip.x>0.&&ip.x<1.&&ip.y>0.&&ip.y<1.){
     float w = selW(floor(ip.x*5.));
@@ -127,7 +130,10 @@ void main(){
   }
   // 严格裁剪：所有玻璃（含透镜滑动/吸附/变形）只允许在底栏胶囊内显示，
   // 绝不溢出到上方屏幕内容区。
-  alpha *= clamp(.5 - barD(p), 0., 1.);
+  // 长条玻璃裁进长条范围；但滑块凸出长条的部分豁免裁剪
+  float barCover = clamp(.5 - barD(p), 0., 1.);
+  float selKeep = clamp(.5 - sdPill(p - vec2(uSel.x,uBar.y), uSel.yz*.5, uSel.z*.5), 0., 1.) * uSel.w;
+  alpha *= max(barCover, selKeep);
   if (alpha < .003) discard;
   gl_FragColor = vec4(col, alpha);
 }`;
@@ -215,7 +221,8 @@ void main(){
   }
 
   // 透镜高度必须 < 底栏高 62px，避免滑动/变形时溢出到上方内容区
-  const DEF={float:true,lens:true,optics:true,follow:true,skip:false,lensW:92,lensH:56,selW:60,selH:44,mag:1.28,refr:9,disp:2.8,stiff:260,damp:.55,stretch:.00042};
+  // selH 必须 > 底栏高 62px，滑块才能凸出长条（iPhone参考图：滑块包住长条那一小段）
+  const DEF={float:true,lens:true,optics:true,follow:true,skip:false,lensW:92,lensH:56,selW:66,selH:72,mag:1.28,refr:9,disp:2.8,stiff:260,damp:.55,stretch:.00042};
   function DockSim(vw,vh,inset,opts){
     const P=Object.assign({},DEF,opts||{});
     const S={idx:0,x:0,v:0,amt:0,amtV:0,down:false,fx:0,vel:0,sw:[1,0,0,0,0],fl:P.float?1:0};
@@ -240,10 +247,10 @@ void main(){
     this.view=()=>{
       const a=Math.max(0,S.amt),st=P.follow?Math.min(.35,Math.abs(S.vel)*P.stretch)*Math.min(1,a*1.5):0;
       const lw=(P.selW+(P.lensW-P.selW)*a)*(1+st),lh=(P.selH+(P.lensH-P.selH)*a)*(1-st*.45),o=P.optics?1:0;
-      // 腰部收窄只在「滑动过程中」发生：由速度驱动，滑到按钮停住后速度衰减→归零→恢复原状
-      const moveSig=Math.min(1,Math.abs(S.vel)*0.004);   // 速度→强度，放大到滑动即明显
-      const waistAmt=moveSig;
-      return{float:S.fl,selX:S.x,selW:P.selW,selH:P.selH,selA:Math.max(0,1-a*1.6),lensX:S.x,lensW:lw,lensH:lh,lensA:Math.min(1,a),mag:o?P.mag:1,refr:o?P.refr:0,disp:o?P.disp:0,sw:S.sw.slice(),blur:4,barRefr:6,waistX:S.x,waistAmt:waistAmt,waistPx:14,glow:moveSig};
+      // 腰部收窄：静态即收窄（滑块盖住收窄处，显得滑块比长条宽），滑动时略加深
+      const moveSig=Math.min(1,Math.abs(S.vel)*0.004);
+      const waistAmt=0.85 + 0.15*moveSig;
+      return{float:S.fl,selX:S.x,selW:P.selW,selH:P.selH,selA:Math.max(0,1-a*1.6),lensX:S.x,lensW:lw,lensH:lh,lensA:Math.min(1,a),mag:o?P.mag:1,refr:o?P.refr:0,disp:o?P.disp:0,sw:S.sw.slice(),blur:4,barRefr:6,waistX:S.x,waistAmt:waistAmt,waistPx:14,glow:0.45+0.55*moveSig};
     };
     this.slotX=slotX;this.nearest=nearest;
   }

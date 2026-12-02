@@ -88,8 +88,8 @@
   function pt(e) { return { x: e.clientX, y: e.clientY }; }
   function syncHitRect() {
     var L = R.layout(sim.S.fl);
-    // 严格贴合可见胶囊，不再向外扩张（否则上边沿外也能触发互动）
-    var padY = 0, padX = 0;
+    // 垂直按滑块最大高度(72px)略扩 5px 让凸出的滑块也能点到；水平不加避免误触发
+    var padY = 6, padX = 0;
     hit.style.left = (L.x0 - padX) + 'px';
     hit.style.top = (L.cy - L.h / 2 - padY) + 'px';
     hit.style.width = (L.w + padX * 2) + 'px';
