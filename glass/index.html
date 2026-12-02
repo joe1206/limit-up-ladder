@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>涨停天梯 · 液态玻璃</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #faf7f2; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #tip {
+    position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 5;
+    padding: 7px 14px; border-radius: 20px; background: rgba(30,22,20,.82); color: #fff;
+    font: 500 12px/1.4 'PingFang SC','Microsoft YaHei',sans-serif; pointer-events: none;
+    opacity: 0; transition: opacity .25s; white-space: nowrap;
+  }
+  #tip.show { opacity: 1; }
+  #fallback {
+    position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+    font: 14px/1.7 'PingFang SC','Microsoft YaHei',sans-serif; color: #6d5f5a; padding: 30px; text-align: center; background: #faf7f2;
+  }
+  #fallback a { color: #c62828; font-weight: 700; margin-top: 14px; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="tip">按住底栏左右拖动 · 松手切换视图</div>
+<div id="fallback">
+  <div>当前环境不支持 WebGL，已切换到兼容模式。</div>
+  <a href="../index.html" id="fbLink">打开标准版涨停天梯 →</a>
+</div>
+<script>
+// 复用主站鉴权逻辑：从 URL 取 sharecode 动态加载 data.js
+(function () {
+  var parts = [];
+  var sc = location.search.match(/[?&]sharecode=([^&]+)/);
+  if (sc) parts.push('sharecode=' + encodeURIComponent(sc[1]));
+  parts.push('v=' + Date.now());
+  document.write('<script src="../data.js?' + parts.join('&') + '"><\/script>');
+})();
+</script>
+<script src="glass-core.js"></script>
+<script src="paint.js"></script>
+<script>
+(function () {
+  'use strict';
+  var VIEWS = ['home', 'ladder', 'table', 'theme', 'archive'];
+  var VIEW_NAMES = ['首页', '梯队', '清单', '题材', '归档'];
+  var canvas = document.getElementById('gl');
+  var tip = document.getElementById('tip');
+  var history = window.LADDER_HISTORY || [];
+  var current = window.LADDER_DATA || history[history.length - 1];
+
+  function showTip(msg, ms) {
+    tip.textContent = msg; tip.classList.add('show');
+    clearTimeout(showTip.t); showTip.t = setTimeout(function () { tip.classList.remove('show'); }, ms || 1600);
+  }
+  function fallback() {
+    document.getElementById('fallback').style.display = 'flex';
+    canvas.style.display = 'none';
+  }
+  if (!current) {
+    document.getElementById('fallback').firstChild.textContent = '数据未加载，请检查网络后刷新。';
+    fallback(); return;
+  }
+
+  // 逻辑视口：以 CSS 像素为准，dpr 用设备像素比（限制上限保证纹理尺寸安全）
+  var VW = window.innerWidth, VH = window.innerHeight;
+  var dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+
+  var R, sim, feedCanvas, feedH = 1800;
+  try {
+    R = new GlassDock.DockGL(canvas, { vw: VW, vh: VH, dpr: dpr, feedH: feedH });
+  } catch (e) {
+    showTip('WebGL 初始化失败：' + e.message, 3000); fallback(); return;
+  }
+  sim = new GlassDock.DockSim(VW, VH);
+
+  // 业务长图 canvas：宽度 VW，高度按内容动态。
+  // 业务纹理用 1x 密度即可（玻璃透镜会放大/模糊，1x 足够且避免纹理超高）；
+  // 只有底层 WebGL 画布用 dpr 保证玻璃高光与描边锐利。
+  feedCanvas = document.createElement('canvas');
+  var FEED_DPR = Math.min(dpr, 1.35);      // 业务纹理密度上限
+  var MAX_TEX = 4096;                       // 纹理像素安全上限
+  feedCanvas.width = Math.round(VW * FEED_DPR);
+  function repaint(view) {
+    var probe = document.createElement('canvas');
+    probe.width = Math.round(VW * FEED_DPR); probe.height = Math.round(1600 * FEED_DPR);
+    var h = GlassPaint.paint(view, probe, current, history, VW, FEED_DPR);
+    // 纹理高度（CSS px）受-device上限约束；超出时业务内容会被压缩显示，需限制 FEED_DPR 反推
+    var cssH = Math.max(VH + 60, h);
+    var effDpr = FEED_DPR;
+    if (cssH * effDpr > MAX_TEX) effDpr = MAX_TEX / cssH; // 降密度保完整内容
+    feedCanvas.width = Math.round(VW * effDpr);
+    feedCanvas.height = Math.round(cssH * effDpr);
+    GlassPaint.paint(view, feedCanvas, current, history, VW, effDpr);
+    feedH = feedCanvas.height / effDpr;    // 传回 CSS 像素高度供着色器采样
+    R.setFeedH(feedH);
+    R.setFeed(feedCanvas);
+  }
+  repaint('home');
+
+  /* ───────── 手势 ───────── */
+  var scroll = 0, sv = 0, mode = null, lastY = 0, lastT = 0, downX = 0, lastIdx = 0;
+  function pt(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * VW / r.width, y: (e.clientY - r.top) * VH / r.height };
+  }
+  function onBar(p) {
+    var L = R.layout(sim.S.fl);
+    return p.y > L.cy - L.h / 2 - 16 && p.y < L.cy + L.h / 2 + 16 && p.x > L.x0 - 8 && p.x < L.x0 + L.w + 8;
+  }
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    var p = pt(e);
+    if (onBar(p)) { mode = 'bar'; downX = p.x; sim.press(p.x); }
+    else { mode = 'scroll'; lastY = p.y; lastT = performance.now(); sv = 0; }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    var p = pt(e);
+    if (mode === 'bar') sim.move(p.x);
+    if (mode === 'scroll') {
+      var now = performance.now(), dy = p.y - lastY;
+      scroll -= dy; sv = -dy / Math.max(1, now - lastT) * 1000;
+      lastY = p.y; lastT = now;
+    }
+  });
+  function up(e) {
+    if (mode === 'bar') {
+      // release() 内部已按跟手终点 fx 计算吸附目标并写入 S.idx（点击未拖动时 fx=落点，同样正确）
+      sim.release();
+      var target = sim.S.idx;
+      if (target !== lastIdx) {
+        lastIdx = target;
+        repaint(VIEWS[target]); scroll = 0;
+        showTip(VIEW_NAMES[target], 900);
+      }
+    }
+    mode = null;
+  }
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', function (e) { scroll += e.deltaY; e.preventDefault(); }, { passive: false });
+
+  // 视图切换后同步底部图标（供程序化 select）
+  function gotoView(i) { sim.select(i); lastIdx = i; repaint(VIEWS[i]); scroll = 0; showTip(VIEW_NAMES[i], 900); }
+
+  /* ───────── 渲染循环 ───────── */
+  var prev = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    if (mode !== 'scroll') { scroll += sv * dt; sv *= Math.exp(-dt * 3.5); }
+    var maxScroll = Math.max(0, feedH - VH);
+    if (scroll < 0) { scroll *= 0.8; sv = 0; }
+    if (scroll > maxScroll) { scroll = maxScroll + (scroll - maxScroll) * 0.8; sv = 0; }
+    sim.step(dt);
+    R.render(sim.view(scroll));
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // 调试接口
+  window.__glass = { R: R, sim: sim, gotoView: gotoView, repaint: repaint, get view() { return VIEWS[lastIdx]; } };
+})();
+</script>
+</body>
+</html>
