@@ -141,13 +141,14 @@ void main(){
       gl.uniform2f(U.uView,o.vw,o.vh);gl.uniform1f(U.uDpr,o.dpr);gl.uniform1f(U.uScroll,0);
       gl.uniform4f(U.uBar,L.cx,L.cy,L.w,L.h);
       gl.uniform4f(U.uBarP,L.r,.66,s.blur==null?4:s.blur,s.barRefr==null?6:s.barRefr);
-      gl.uniform3f(U.uTint,.09,.09,.1);gl.uniform3f(U.uSelC,.27,.27,.29);
+      // 与上版本玻璃版一致的浅色透明配色
+      gl.uniform3f(U.uTint,.97,.97,.98);gl.uniform3f(U.uSelC,.90,.90,.92);
       gl.uniform4f(U.uSel,s.selX,s.selW,s.selH,s.selA);
       gl.uniform4f(U.uLens,s.lensX,L.barCy,s.lensW,s.lensH);
       gl.uniform4f(U.uLensP,s.lensA,s.mag,s.refr,s.disp);
       gl.uniform4f(U.uIconR,L.x0,L.slotW,L.iconTop,L.rowH);
       gl.uniform4f(U.uSelW,s.sw[0],s.sw[1],s.sw[2],s.sw[3]);gl.uniform1f(U.uSelW4,s.sw[4]);
-      gl.uniform1f(U.uShadow,.4*s.float);gl.uniform1f(U.uRim,.4);gl.uniform1f(U.uLight,0);
+      gl.uniform1f(U.uShadow,.14*s.float);gl.uniform1f(U.uRim,.55);gl.uniform1f(U.uLight,1);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     };
     this.layout=(f)=>layout(o.vw,o.vh,f,o.inset);

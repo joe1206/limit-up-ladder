@@ -2190,12 +2190,10 @@
         ctx.clearRect(0, 0, klineCanvas.width, klineCanvas.height);
 
         try {
-          var url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + symbol + ",day,,,220,qfq";
-          var response = await fetch(url);
-          if (!response.ok) throw new Error("HTTP " + response.status);
-          var json = await response.json();
-          var payload = (json.data || {})[symbol] || {};
-          var rows = payload.qfqday || payload.day || [];
+          // 主源：东方财富 JSONP（支持跨域；腾讯 web.ifzq.gtimg.cn 已被 WAF 拦截返回 501）
+          var code = String(stock.code || "");
+          var market = (code.charAt(0) === "6") ? "1" : "0"; // 沪市=1，深市/北交所=0
+          var rows = await fetchKlineEastmoney(market + "." + code);
           if (!rows.length) throw new Error("暂无日K数据");
           var last = rows[rows.length - 1];
           var prev = rows.length > 1 ? rows[rows.length - 2] : null;
@@ -2208,6 +2206,36 @@
         } catch (error) {
           klineMeta.textContent = "K线数据加载失败：" + (error && error.message ? error.message : "未知错误");
         }
+      }
+
+      // 东方财富 K线 JSONP：用 script 标签跨域加载，绕开 CORS；返回 drawKline 所需的
+      // [日期, 开, 收, 高, 低, 量] 数组（fqt=1 前复权，klt=101 日K）。
+      function fetchKlineEastmoney(secid) {
+        return new Promise(function (resolve, reject) {
+          var cbName = "__klineCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+          var script = document.createElement("script");
+          var timer = setTimeout(function () { cleanup(); reject(new Error("K线请求超时")); }, 12000);
+          function cleanup() {
+            clearTimeout(timer);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+          window[cbName] = function (json) {
+            cleanup();
+            try {
+              var klines = (json && json.data && json.data.klines) || [];
+              var rows = klines.map(function (line) {
+                var p = String(line).split(",");
+                return [p[0], Number(p[1]), Number(p[2]), Number(p[3]), Number(p[4]), Number(p[5])];
+              });
+              resolve(rows);
+            } catch (e) { reject(new Error("K线数据解析失败")); }
+          };
+          script.onerror = function () { cleanup(); reject(new Error("K线网络错误")); };
+          script.src = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secid +
+            "&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end=20500101&lmt=220&cb=" + cbName;
+          document.head.appendChild(script);
+        });
       }
 
       function renderHead() {
