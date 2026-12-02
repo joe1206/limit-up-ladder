@@ -82,6 +82,9 @@ void main(){
       col=mix(col,g,la); alpha=max(alpha,la);
     }
   }
+  // 严格裁剪：所有玻璃（含透镜滑动/吸附/变形）只允许在底栏胶囊内显示，
+  // 绝不溢出到上方屏幕内容区。
+  alpha *= clamp(.5 - barD(p), 0., 1.);
   if (alpha < .003) discard;
   gl_FragColor = vec4(col, alpha);
 }`;
@@ -154,7 +157,8 @@ void main(){
     this.layout=(f)=>layout(o.vw,o.vh,f,o.inset);
   }
 
-  const DEF={float:true,lens:true,optics:true,follow:true,skip:false,lensW:96,lensH:84,selW:64,selH:50,mag:1.28,refr:9,disp:1.6,stiff:260,damp:.55,stretch:.00042};
+  // 透镜高度必须 < 底栏高 62px，避免滑动/变形时溢出到上方内容区
+  const DEF={float:true,lens:true,optics:true,follow:true,skip:false,lensW:92,lensH:56,selW:60,selH:44,mag:1.28,refr:9,disp:1.6,stiff:260,damp:.55,stretch:.00042};
   function DockSim(vw,vh,inset,opts){
     const P=Object.assign({},DEF,opts||{});
     const S={idx:0,x:0,v:0,amt:0,amtV:0,down:false,fx:0,vel:0,sw:[1,0,0,0,0],fl:P.float?1:0};
