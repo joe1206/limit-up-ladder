@@ -2190,10 +2190,8 @@
         ctx.clearRect(0, 0, klineCanvas.width, klineCanvas.height);
 
         try {
-          // 主源：东方财富 JSONP（支持跨域；腾讯 web.ifzq.gtimg.cn 已被 WAF 拦截返回 501）
-          var code = String(stock.code || "");
-          var market = (code.charAt(0) === "6") ? "1" : "0"; // 沪市=1，深市/北交所=0
-          var rows = await fetchKlineEastmoney(market + "." + code);
+          // 多源容灾：腾讯 → 东财 → 同花顺，任一成功即用（单源挂掉不再导致K线失败）
+          var rows = await fetchKlineMulti(stock.code);
           if (!rows.length) throw new Error("暂无日K数据");
           var last = rows[rows.length - 1];
           var prev = rows.length > 1 ? rows[rows.length - 2] : null;
@@ -2208,10 +2206,63 @@
         }
       }
 
-      // 东方财富 K线 JSONP：用 script 标签跨域加载，绕开 CORS；返回 drawKline 所需的
-      // [日期, 开, 收, 高, 低, 量] 数组（fqt=1 前复权，klt=101 日K）。
-      function fetchKlineEastmoney(secid) {
+      // K线多源容灾：依次尝试 腾讯(带CORS) → 东财JSONP → 同花顺JSONP，返回 [日期,开,收,高,低,量]
+      async function fetchKlineMulti(code) {
+        var symbol = symbolOf(code);
+        var srcs = [fetchKlineTencent, fetchKlineEastmoney, fetchKlineTHS];
+        var lastErr = null;
+        for (var i = 0; i < srcs.length; i++) {
+          try {
+            var rows = await srcs[i](symbol, code);
+            if (rows && rows.length) return rows;
+          } catch (e) { lastErr = e; }
+        }
+        throw lastErr || new Error("全部K线源失败");
+      }
+
+      // 腾讯：web.ifzq.gtimg.cn，返回 qfqday [[日期,开,收,高,低,量,...]]，带 CORS
+      async function fetchKlineTencent(symbol) {
+        var url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + symbol + ",day,,,220,qfq";
+        var response = await fetch(url);
+        if (!response.ok) throw new Error("腾讯 HTTP " + response.status);
+        var json = await response.json();
+        var payload = (json.data || {})[symbol] || {};
+        var days = payload.qfqday || payload.day || [];
+        return days.map(function (d) { return [d[0], Number(d[1]), Number(d[2]), Number(d[3]), Number(d[4]), Number(d[5])]; });
+      }
+
+      // 同花顺 JSONP：d.10jqka.com.cn/v6/line/hs_代码/01/last.js，callback=quotebridge_v6_line_hs_代码_01_last
+      function fetchKlineTHS(symbol, code) {
         return new Promise(function (resolve, reject) {
+          var raw = String(code);
+          var cbName = "quotebridge_v6_line_hs_" + raw + "_01_last";
+          var script = document.createElement("script");
+          var timer = setTimeout(function () { cleanup(); reject(new Error("同花顺超时")); }, 12000);
+          function cleanup() { clearTimeout(timer); if (script.parentNode) script.parentNode.removeChild(script); }
+          window[cbName] = function (json) {
+            cleanup();
+            try {
+              // 同花顺 data 是字符串："日期,开,高,低,收,量,...;日期,..."（分号分隔多条）
+              var raw = (json && json.data) || "";
+              var rows = String(raw).split(";").filter(Boolean).map(function (line) {
+                var p = line.split(",");
+                // 转成 drawKline 需要的 [日期,开,收,高,低,量]
+                return [p[0], Number(p[1]), Number(p[4]), Number(p[2]), Number(p[3]), Number(p[5])];
+              });
+              resolve(rows);
+            } catch (e) { reject(new Error("同花顺解析失败")); }
+          };
+          script.onerror = function () { cleanup(); reject(new Error("同花顺网络错误")); };
+          script.src = "https://d.10jqka.com.cn/v6/line/hs_" + raw + "/01/last.js";
+          document.head.appendChild(script);
+        });
+      }
+
+      // 东方财富 K线 JSONP：script 标签跨域；返回 drawKline 所需的 [日期,开,收,高,低,量]（fqt=1 前复权）
+      function fetchKlineEastmoney(symbol, code) {
+        return new Promise(function (resolve, reject) {
+          var emCode = String(code || "");
+          var market = emCode.charAt(0) === "6" ? "1" : "0";
           var cbName = "__klineCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
           var script = document.createElement("script");
           var timer = setTimeout(function () { cleanup(); reject(new Error("K线请求超时")); }, 12000);
@@ -2232,7 +2283,7 @@
             } catch (e) { reject(new Error("K线数据解析失败")); }
           };
           script.onerror = function () { cleanup(); reject(new Error("K线网络错误")); };
-          script.src = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secid +
+          script.src = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + market + "." + emCode +
             "&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end=20500101&lmt=220&cb=" + cbName;
           document.head.appendChild(script);
         });
@@ -2687,8 +2738,8 @@
   </script>
 
   <!-- 液态玻璃 dock 覆盖层：业务 DOM 保持原样，仅底部叠加透明 WebGL 玻璃 -->
-  <script src="html2canvas.min.js"></script>
-  <script src="glass-overlay.js"></script>
-  <script src="overlay-boot.js"></script>
+  <script src="html2canvas.min.js?v=20261202r"></script>
+  <script src="glass-overlay.js?v=20261202r"></script>
+  <script src="overlay-boot.js?v=20261202r"></script>
 </body>
 </html>

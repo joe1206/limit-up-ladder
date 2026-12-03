@@ -5,10 +5,12 @@
   if (!window.GlassOverlay) return;
   var VIEWS = GlassOverlay.VIEWS;
 
-  var VW = window.innerWidth, VH = window.innerHeight;
+  // visualViewport 优先：真实可视区，避免 WebView 里 dock 下沿露内容
+  var vv = window.visualViewport;
+  var VW = vv ? vv.width : window.innerWidth, VH = vv ? vv.height : window.innerHeight;
   var dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   var isNative = /[?&]native=1/.test(location.search);
-  var inset = isNative ? 20 : 0; // 鸿蒙手势条安全区
+  var inset = 0; // 完全贴底
 
   // 当前视图索引：从 hash 读
   function currentViewIdx() {
@@ -20,7 +22,9 @@
   // 创建透明浮层 canvas
   var cv = document.createElement('canvas');
   cv.id = 'glassDockCanvas';
-  cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:9999;pointer-events:none;touch-action:none;';
+  // CSS 尺寸精确 = 绘制坐标系，避免 100% 与 innerHeight 不一致导致 dock 上移
+  cv.style.cssText = 'position:fixed;left:0;top:0;width:' + VW + 'px;height:' + VH +
+    'px;z-index:9999;pointer-events:none;touch-action:none;';
   document.body.appendChild(cv);
 
   var R, sim;
