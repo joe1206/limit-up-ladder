@@ -19,6 +19,17 @@
     return i < 0 ? 0 : i;
   }
 
+  // CSS 模糊玻璃层：真实透出并模糊背后内容（iOS 26 液态玻璃质感）
+  // 位于内容之上、WebGL 之下；WebGL 只负责边缘折射/高光/透镜，中间透明让模糊透出来
+  var frost = document.createElement('div');
+  frost.id = 'glassDockFrost';
+  frost.style.cssText = 'position:fixed;z-index:9998;pointer-events:none;' +
+    'background:rgba(255,255,255,0.18);' +
+    '-webkit-backdrop-filter:blur(24px) saturate(180%);' +
+    'backdrop-filter:blur(24px) saturate(180%);' +
+    'box-shadow:0 8px 30px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.5);';
+  document.body.appendChild(frost);
+
   // 创建透明浮层 canvas
   var cv = document.createElement('canvas');
   cv.id = 'glassDockCanvas';
@@ -92,6 +103,12 @@
     hit.style.top = (L.cy - L.h / 2 - padY) + 'px';
     hit.style.width = (L.w + padX * 2) + 'px';
     hit.style.height = (L.h + padY * 2) + 'px';
+    // 模糊玻璃层同步到同一胶囊矩形
+    frost.style.left = L.x0 + 'px';
+    frost.style.top = (L.cy - L.h / 2) + 'px';
+    frost.style.width = L.w + 'px';
+    frost.style.height = L.h + 'px';
+    frost.style.borderRadius = L.r + 'px';
   }
   syncHitRect();
 

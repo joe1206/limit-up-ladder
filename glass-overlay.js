@@ -51,12 +51,16 @@ void glass(vec2 p, out vec3 col, out float alpha){
   vec2 h = uBar.zw*.5; float r = min(uBarP.x,h.y);
   float d = barD(p);
   float cover = clamp(.5 - d, 0., 1.);     // 胶囊内=1，边缘=0
-  alpha = cover;
-  // dock 玻璃底只用自身浅色与图标，不采样整页截图，杜绝表格内容透进玻璃
-  vec3 g = uTint;
-  g = mix(g, uTint, uBarP.y);
+  // 玻璃底不再填满：中间透明，让下层 CSS backdrop-filter 模糊层透出来（iOS 26 质感）
+  // alpha = 边缘高光带 + 图标，中间区域接近 0
+  float edgeBand = 1. - smoothstep(0., 2.2, -d);  // 距边缘 2.2px 内=1，向内衰减到0
+  alpha = cover * edgeBand * 0.9;
+  vec3 g = vec3(1.);
   float sd = sdPill(p - vec2(uSel.x,uBar.y), uSel.yz*.5, uSel.z*.5);
-  g = mix(g, uSelC, uSel.w*(1.-smoothstep(-.7,.7,sd)));
+  // 选中胶囊：浅色半透明底，仍让模糊透出
+  float selC = uSel.w*(1.-smoothstep(-.7,.7,sd));
+  g = mix(g, uSelC, selC);
+  alpha = max(alpha, selC*0.55);
   vec2 ip = vec2((p.x-uIconR.x)/(uIconR.y*5.), (p.y-uIconR.z)/uIconR.w);
   if (ip.x>0.&&ip.x<1.&&ip.y>0.&&ip.y<1.){
     float w = selW(floor(ip.x*5.));
@@ -84,9 +88,8 @@ void main(){
       vec2 q=uLens.xy+(p-uLens.xy)/mix(1.,uLensP.y,A);
       vec2 off=-n*k*uLensP.z*A;
       vec2 ca=-n*k*uLensP.w*A;
-      // 透镜只采样 dock 自身（浅色玻璃底 + 按钮图标），绝不采样整页截图，
-      // 否则会把滚动到 dock 背后的表格内容（如股票名）放大卷进透镜。
-      vec3 g = uTint;
+      // 透镜同样透明：只保留边缘光学与放大图标，不填不透明底
+      vec3 g = vec3(1.);
       vec2 sq = q + off + ca;
       vec2 ip2 = vec2((sq.x-uIconR.x)/(uIconR.y*5.), (sq.y-uIconR.z)/uIconR.w);
       if (ip2.x>0.&&ip2.x<1.&&ip2.y>0.&&ip2.y<1.){
@@ -100,7 +103,10 @@ void main(){
       float ang2=atan(n.y,n.x)/6.28318+.5;
       vec3 edge2=mix(vec3(1.),rainbow(ang2),.8);
       g=mix(g,edge2,rim*A*(.3+.6*lt+.35*rb));
-      float la=clamp(.5-d,0.,1.)*smoothstep(0.,.35,A);
+      // 透镜：中间透明（让下层模糊透出），仅边缘彩边+放大图标+轻微提亮可见
+      float lensCover=clamp(.5-d,0.,1.)*smoothstep(0.,.35,A);
+      float lensEdge=1.-smoothstep(0.,2.,-d);
+      float la=lensCover*(lensEdge*.85+0.12);
       col=mix(col,g,la); alpha=max(alpha,la);
     }
   }
