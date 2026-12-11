@@ -2619,6 +2619,37 @@
       function judgeCycle(snapshot) {
         // 手册原文档位：冰点≤2~3板+跌停≥10 / 启动新题材≥3~5首板 / 主升≥4~5板+梯队完整 / 高潮后排补涨 / 退潮核按钮扩散
         var tiers = snapshot.tiers || [];
+        // 当日主线判断：按与题材视图同一 groupOfStock 规则归组，连板高度优先、家数次之，取最强题材
+        function todayMainline() {
+          var date = snapshot.meta && snapshot.meta.date;
+          var by = {};
+          tiers.forEach(function (tier) {
+            tier.stocks.forEach(function (s) {
+              var g = groupOfStock(s, date);
+              var name = (g && g.name) || s.primaryTheme || "其他概念";
+              if (name === "其他概念" || name === "未标注") return;
+              if (!by[name]) by[name] = { name: name, count: 0, maxLv: 0, note: (g && g.note) || "" };
+              by[name].count += 1;
+              by[name].maxLv = Math.max(by[name].maxLv, tier.level || 1);
+            });
+          });
+          var list = Object.keys(by).map(function (k) { return by[k]; })
+            .sort(function (a, b) { return b.maxLv - a.maxLv || b.count - a.count; });
+          if (!list.length) return null;
+          var top = list[0];
+          // 从当晚催化原文里提取"炒什么"：优先当天段落的"XX领涨/走强/活跃"，否则用组名
+          var subject = "";
+          if (date && top.note) {
+            var p = date.split("-");
+            var md = parseInt(p[1], 10) + "/" + parseInt(p[2], 10);
+            var idx = top.note.indexOf(md + " ");
+            var seg = idx >= 0 ? top.note.slice(idx) : top.note;
+            var m = seg.match(/（[^）]*）[：:]\s*([^，,。；;]{2,30}?(?:领涨|走强|活跃|大涨))/);
+            if (!m) m = seg.match(/[：:]\s*([^，,。；;]{2,24}?(?:领涨|走强|活跃|大涨))/);
+            if (m) subject = m[1].replace(/(领涨|走强|活跃|大涨)$/, "");
+          }
+          return { name: top.name, count: top.count, maxLv: top.maxLv, subject: subject || top.name };
+        }
         var maxLv = tiers.reduce(function (m, t) { return Math.max(m, t.level || 0); }, 0);
         var stat = {};
         (snapshot.stats || []).forEach(function (s) { stat[s.key] = s.value; });
@@ -2635,7 +2666,11 @@
           basis = "最高连板 " + maxLv + " 板被压制、跌停 " + down + " 家 → 大仓位防守，仅跌停骤减转折点极轻仓试破冰首板。";
         } else if (maxLv >= 4 && connected >= 5) {
           phase = "主升期"; cls = "main"; pos = "20%~50%";
-          basis = "空间龙 " + maxLv + " 板突破压制、连板股 " + connected + " 只梯队完整 → 黄金进攻窗口，现在有什么主线、在炒什么主题？";
+          var ml = todayMainline();
+          var mlText = ml
+            ? "当日主线「" + ml.name + "」" + ml.count + " 只涨停、最高 " + ml.maxLv + " 板，在炒" + ml.subject
+            : "主线尚在酝酿，盯紧最高板梯队指向";
+          basis = "空间龙 " + maxLv + " 板突破压制、连板股 " + connected + " 只梯队完整 → 黄金进攻窗口，" + mlText + "。";
         } else if (maxLv <= 3 && down < 10 && up >= 25) {
           phase = "启动期"; cls = "start"; pos = "5%~10%";
           basis = "连板高度 " + maxLv + " 板、跌停仅 " + down + " 家、涨停 " + up + " 只 → 新题材首板潮，轻仓出手最强先锋或一进二。";
