@@ -119,8 +119,35 @@ def load_history():
 
 
 def eastmoney_pool(compact):
-    data = get_json(EASTMONEY.format(date=compact)).get("data") or {}
-    return data.get("pool") or []
+    """涨停池：东财主源多次重试；失败或用东财备用接口/同花顺兜底，绝不静默返回空。"""
+    for attempt in range(3):
+        try:
+            data = get_json(EASTMONEY.format(date=compact)).get("data") or {}
+            pool = data.get("pool") or []
+            if pool:
+                return pool
+        except Exception:
+            pass
+    # 备用：东财另一个涨停池接口（push2ex 带 _ 时间戳）
+    try:
+        alt = EASTMONEY.format(date=compact) + "&_=" + str(int(time.time() * 1000))
+        data = get_json(alt).get("data") or {}
+        pool = data.get("pool") or []
+        if pool:
+            return pool
+    except Exception:
+        pass
+    # 备用2：同花顺涨停池（code/name 字段转成东财结构）
+    try:
+        data = get_json(THS.format(date=compact, page=1)).get("data") or {}
+        info = data.get("info") or []
+        if info:
+            return [{"c": str(x.get("code") or ""), "n": x.get("name") or "",
+                     "lbc": x.get("high_days") or 1, "fbt": x.get("first_limit_up_time") or 0,
+                     "hybk": x.get("reason_type") or ""} for x in info if x.get("code")]
+    except Exception:
+        pass
+    raise RuntimeError("涨停池所有数据源均失败（%s）：东财3次重试+备用接口+同花顺都拿不到数据" % compact)
 
 
 def ths_pool(compact):
@@ -153,8 +180,18 @@ def sina_all_stocks():
             "Market_Center.getHQNodeData?page=%d&num=100&sort=changepercent&asc=0&node=hs_a")
     rows = []
     for page in range(1, 61):
-        raw = get_sina(base % page)
-        arr = json.loads(raw)
+        arr = None
+        for attempt in range(3):
+            try:
+                raw = get_sina(base % page)
+                arr = json.loads(raw)
+                break
+            except Exception:
+                pass
+        if arr is None:
+            if rows:
+                break  # 已拿到部分数据，跳过失败页继续
+            raise RuntimeError("新浪全市场快照第%d页拉取失败（3次重试）" % page)
         if not arr:
             break
         rows.extend(arr)
@@ -485,6 +522,14 @@ def main():
     datetime.date.fromisoformat(day)
     history = load_history()
     new_day = build_day(day, history)
+    # 空归档保护：抓不到涨停票说明数据源全挂，绝不写入空报告覆盖历史
+    total = sum(len(t["stocks"]) for t in new_day["tiers"])
+    if total == 0:
+        raise RuntimeError("当日(%s)抓取到0只涨停票，疑似数据源全挂，拒绝写入空归档" % day)
+    # 指数缺失保护：首页固定6个指数，少于6个说明抓数有遗漏
+    idxs = (new_day.get("market") or {}).get("indices") or []
+    if len(idxs) < 6:
+        raise RuntimeError("当日(%s)只抓到%d个指数（应6个），拒绝写入残缺归档" % (day, len(idxs)))
     history = [h for h in history if h["meta"]["date"] != day]
     history.append(new_day)
     history.sort(key=lambda h: h["meta"]["date"])
