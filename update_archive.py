@@ -312,10 +312,29 @@ def tencent_indices(day):
                 except Exception:
                     close = None
         else:
-            data = get_json(TENCENT_KLINE.format(code=code, date=day)).get("data") or {}
-            rows = (data.get(code) or {}).get("day") or []
+            # 腾讯日K做主源；接口抖动时重试，仍失败则用新浪日K兜底，避免指数被静默丢弃（曾导致首页只剩4个指数）
+            rows = []
+            for attempt in range(3):
+                try:
+                    data = get_json(TENCENT_KLINE.format(code=code, date=day)).get("data") or {}
+                    rows = (data.get(code) or {}).get("day") or []
+                    if rows:
+                        break
+                except Exception:
+                    pass
             idx = next((i for i, row in enumerate(rows) if row[0] == day), None)
-            if idx is not None:
+            if idx is None:
+                # 新浪日K兜底：day/close 字段，取到当日及前19日
+                try:
+                    raw = json.loads(get_text(SINA_KLINE.format(code=code)))
+                    srows = raw if isinstance(raw, list) else []
+                    sidx = next((i for i, r in enumerate(srows) if r.get("day") == day), None)
+                    if sidx is not None:
+                        close = float(srows[sidx]["close"])
+                        closes = [float(r["close"]) for r in srows[max(0, sidx - 19):sidx + 1]]
+                except Exception:
+                    pass
+            else:
                 close = float(rows[idx][2])
                 closes = [float(row[2]) for row in rows[max(0, idx - 19):idx + 1]]
         if close is None or len(closes) < 2:
