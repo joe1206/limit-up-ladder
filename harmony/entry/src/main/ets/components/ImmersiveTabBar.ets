@@ -4,7 +4,7 @@ import { curves, uiMaterial, window, display } from '@kit.ArkUI';
  * 涨停天梯底部沉浸式导航栏
  *
  * 基于 Gitee joesmith1206/open 的沉浸光感方案改造：
- * - 四个页签：梯队视图 / 清单视图 / 题材视图 / 归档；
+ * - 五个页签：梯队视图 / 清单视图 / 题材视图 / 主线视图 / 归档；
  * - 玻璃背板 + 跟手高亮胶囊 + 弹性形变 + Q 弹回弹；
  * - 去掉系统 Tabs 背板，使用单一容器承载玻璃与胶囊，确保文字始终在 dock 内。
  */
@@ -21,7 +21,7 @@ export struct ImmersiveTabBar {
   @State private pillScaleX: number = 1;
   @State private pillScaleY: number = 1;
 
-  private readonly tabItems: string[] = ['首页', '梯队视图', '清单视图', '题材视图', '归档'];
+  private readonly tabItems: string[] = ['首页', '梯队视图', '清单视图', '题材视图', '主线视图', '归档'];
   private readonly SIDE_MARGIN: number = 16;
   private readonly BAR_BOTTOM: number = 20;
   private readonly BAR_HEIGHT: number = 58;

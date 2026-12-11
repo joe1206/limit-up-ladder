@@ -4,11 +4,12 @@
 // 基于画心人 dock-gl.js 改造，MIT。
 (function (root) {
   'use strict';
-  const VIEWS = ['home', 'ladder', 'table', 'theme', 'archive'];
-  const LABELS = ['首页', '梯队', '清单', '题材', '归档'];
+  const VIEWS = ['home', 'ladder', 'table', 'theme', 'mainline', 'archive'];
+  const LABELS = ['首页', '梯队', '清单', '题材', '主线', '归档'];
   const ACCENT = '#c62828';        // 选中：主题红
   const NORMAL = '#3d3d45';        // 未选中：深墨灰（浅色玻璃上对比强、显眼）
-  const SLOTS = 5;
+  // 槽位数：增删 dock 项时必须同步下面的 selW() 分支数、uSelW5/uSelW6 uniform、传参与 sw 初始化
+  const SLOTS = 6;
 
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   // 关键改动：输出 alpha = dock 胶囊覆盖度，非 dock 区域透明。
@@ -24,7 +25,7 @@ uniform vec4 uLens;
 uniform vec4 uLensP;
 uniform vec4 uIconR;
 uniform vec4 uSelW;
-uniform float uSelW4, uShadow, uRim, uLight;
+uniform float uSelW4, uSelW5, uShadow, uRim, uLight;
 
 float sdPill(vec2 p, vec2 hs, float r){ vec2 q = abs(p) - hs + r; return length(max(q,0.)) + min(max(q.x,q.y),0.) - r; }
 // 玻璃取样严格限制在 dock 带内：任何模糊/折射/色散采样点的 y 都钳制到底栏上下边界，
@@ -40,7 +41,7 @@ vec3 feedB(vec2 p, float b){
   for (int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) s += feed(p + vec2(float(i),float(j))*b*.6);
   return s / 25.;
 }
-float selW(float k){ return k<.5?uSelW.x : k<1.5?uSelW.y : k<2.5?uSelW.z : k<3.5?uSelW.w : uSelW4; }
+float selW(float k){ return k<.5?uSelW.x : k<1.5?uSelW.y : k<2.5?uSelW.z : k<3.5?uSelW.w : k<4.5?uSelW4 : uSelW5; }
 float barD(vec2 p){ vec2 h=uBar.zw*.5; return sdPill(p-uBar.xy,h,min(uBarP.x,h.y)); }
 float lensD(vec2 p){ vec2 h=uLens.zw*.5; return sdPill(p-uLens.xy,h,min(h.x,h.y)); }
 // 彩虹映射：沿法线角度产生色相渐变，用于边缘彩边
@@ -57,9 +58,9 @@ void glass(vec2 p, out vec3 col, out float alpha){
   g = mix(g, uTint, uBarP.y);
   float sd = sdPill(p - vec2(uSel.x,uBar.y), uSel.yz*.5, uSel.z*.5);
   g = mix(g, uSelC, uSel.w*(1.-smoothstep(-.7,.7,sd)));
-  vec2 ip = vec2((p.x-uIconR.x)/(uIconR.y*5.), (p.y-uIconR.z)/uIconR.w);
+  vec2 ip = vec2((p.x-uIconR.x)/(uIconR.y*6.), (p.y-uIconR.z)/uIconR.w);
   if (ip.x>0.&&ip.x<1.&&ip.y>0.&&ip.y<1.){
-    float w = selW(floor(ip.x*5.));
+    float w = selW(floor(ip.x*6.));
     vec4 a0=texture2D(uIcon,vec2(ip.x,ip.y*.5)), a1=texture2D(uIcon,vec2(ip.x,.5+ip.y*.5));
     vec4 ic=mix(a0,a1,w); g=mix(g,ic.rgb,ic.a); alpha=max(alpha, ic.a*cover);
   }
@@ -88,9 +89,9 @@ void main(){
       // 否则会把滚动到 dock 背后的表格内容（如股票名）放大卷进透镜。
       vec3 g = uTint;
       vec2 sq = q + off + ca;
-      vec2 ip2 = vec2((sq.x-uIconR.x)/(uIconR.y*5.), (sq.y-uIconR.z)/uIconR.w);
+      vec2 ip2 = vec2((sq.x-uIconR.x)/(uIconR.y*6.), (sq.y-uIconR.z)/uIconR.w);
       if (ip2.x>0.&&ip2.x<1.&&ip2.y>0.&&ip2.y<1.){
-        float w2 = selW(floor(ip2.x*5.));
+        float w2 = selW(floor(ip2.x*6.));
         vec4 a0=texture2D(uIcon,vec2(ip2.x,ip2.y*.5)), a1=texture2D(uIcon,vec2(ip2.x,.5+ip2.y*.5));
         vec4 ic=mix(a0,a1,w2);
         g=mix(g,ic.rgb,ic.a);
@@ -152,7 +153,7 @@ void main(){
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     const al=gl.getAttribLocation(pg,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    const U={};['uFeed','uIcon','uView','uDpr','uScroll','uBar','uBarP','uTint','uSelC','uSel','uLens','uLensP','uIconR','uSelW','uSelW4','uShadow','uRim','uLight'].forEach(n=>U[n]=gl.getUniformLocation(pg,n));
+    const U={};['uFeed','uIcon','uView','uDpr','uScroll','uBar','uBarP','uTint','uSelC','uSel','uLens','uLensP','uIconR','uSelW','uSelW4','uSelW5','uShadow','uRim','uLight'].forEach(n=>U[n]=gl.getUniformLocation(pg,n));
     const tex=(unit,src)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -175,7 +176,7 @@ void main(){
       gl.uniform4f(U.uLens,s.lensX,L.barCy,s.lensW,s.lensH);
       gl.uniform4f(U.uLensP,s.lensA,s.mag,s.refr,s.disp);
       gl.uniform4f(U.uIconR,L.x0,L.slotW,L.iconTop,L.rowH);
-      gl.uniform4f(U.uSelW,s.sw[0],s.sw[1],s.sw[2],s.sw[3]);gl.uniform1f(U.uSelW4,s.sw[4]);
+      gl.uniform4f(U.uSelW,s.sw[0],s.sw[1],s.sw[2],s.sw[3]);gl.uniform1f(U.uSelW4,s.sw[4]);gl.uniform1f(U.uSelW5,s.sw[5]);
       gl.uniform1f(U.uShadow,.14*s.float);gl.uniform1f(U.uRim,.55);gl.uniform1f(U.uLight,1);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     };
@@ -186,7 +187,7 @@ void main(){
   const DEF={float:true,lens:true,optics:true,follow:true,skip:false,lensW:92,lensH:56,selW:60,selH:44,mag:1.28,refr:9,disp:2.8,stiff:260,damp:.55,stretch:.00042};
   function DockSim(vw,vh,inset,opts){
     const P=Object.assign({},DEF,opts||{});
-    const S={idx:0,x:0,v:0,amt:0,amtV:0,down:false,fx:0,vel:0,sw:[1,0,0,0,0],fl:P.float?1:0};
+    const S={idx:0,x:0,v:0,amt:0,amtV:0,down:false,fx:0,vel:0,sw:[1,0,0,0,0,0],fl:P.float?1:0};
     const L=()=>layout(vw,vh,S.fl,inset);
     const slotX=i=>{const l=L();return l.x0+l.slotW*(i+.5);};
     S.x=slotX(0);

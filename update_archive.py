@@ -53,6 +53,12 @@ INDEX_NAMES = {
 # 腾讯日K对北证50只返回当日一行，无法算涨跌幅/走势；改用新浪30日历史K线
 SINA_KLINE = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol={code}&scale=240&ma=no&datalen=30"
 
+# 当日消息面：同花顺7x24 + 新浪7x24 双源，按题材关键词命中（抓不到留空，绝不编造）
+THS_NEWS = "https://news.10jqka.com.cn/tapp/news/push/stock/?page=1&tag=&track=website&pagesize=40"
+SINA_NEWS = "https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size=50&zhibo_id=152&tag_id=0&dire=f&dpc=1"
+VETERAN_MIN_LV = 5   # 老龙池门槛：历史最高连板≥5（不足5板不称龙）
+ZHONGJUN_CAP = 100   # 百亿中军门槛：总市值≥100亿元
+
 SOURCES = [
     {"label": "腾讯新闻 · 每日涨跌停股分析 / 焦点复盘 / 连板股分析", "url": "https://news.qq.com/"},
     {"label": "腾讯行情 · 指数历史日K", "url": "https://web.ifzq.gtimg.cn/"},
@@ -116,6 +122,128 @@ def load_history():
     )
     raw = subprocess.check_output(["node", "-e", script]).decode("utf-8")
     return json.loads(raw)
+
+
+def cap_map_from_sina(rows):
+    """新浪快照已含 mktcap(万元)/nmc(万元)，建 code→{cap,floatCap} 映射，零新增数据源。"""
+    out = {}
+    for r in rows:
+        code = str(r.get("code") or "")
+        if not code:
+            continue
+        try:
+            mktcap = float(r.get("mktcap") or 0)   # 总市值，万元
+            nmc = float(r.get("nmc") or 0)         # 流通市值，万元
+        except (ValueError, TypeError):
+            continue
+        out[code] = {
+            "total": round(mktcap / 10000, 1),     # 转为亿元
+            "float": round(nmc / 10000, 1),
+            "isZhongjun": mktcap >= ZHONGJUN_CAP * 10000
+        }
+    return out
+
+
+def veteran_pool(old_history, day):
+    """从历史归档推导老龙池：当日之前、曾走出≥3连板的人气票，按最高板与出现天数排序。"""
+    stats = {}
+    for old in old_history:
+        if old.get("meta", {}).get("date", "") >= day:
+            continue
+        for tier_item in old.get("tiers", []):
+            lv = tier_item.get("level") or 0
+            for stock in tier_item.get("stocks", []):
+                code = str(stock.get("code") or "")
+                if not code:
+                    continue
+                rec = stats.setdefault(code, {
+                    "code": code, "name": stock.get("name", ""), "maxLv": 0,
+                    "days": 0, "lastSeen": "", "themes": {}
+                })
+                rec["maxLv"] = max(rec["maxLv"], lv)
+                rec["days"] += 1
+                d = old["meta"]["date"]
+                if d > rec["lastSeen"]:
+                    rec["lastSeen"] = d
+                theme = stock.get("primaryTheme") or "未标注"
+                rec["themes"][theme] = rec["themes"].get(theme, 0) + 1
+    vets = [r for r in stats.values() if r["maxLv"] >= VETERAN_MIN_LV]
+    for r in vets:
+        r["topTheme"] = max(r["themes"], key=r["themes"].get) if r["themes"] else "未标注"
+        r.pop("themes", None)
+    vets.sort(key=lambda x: (-x["maxLv"], -x["days"]))
+    return vets[:40]
+
+
+def fetch_news(day):
+    """抓取当日 7x24 快讯标题，同花顺主源+新浪备用；按日期过滤，失败留空不编造。"""
+    items = []
+    # 同花顺主源
+    try:
+        data = get_json(THS_NEWS).get("data") or {}
+        for x in (data.get("list") or []):
+            title = (x.get("title") or "").strip()
+            stamp = x.get("time") or x.get("ctime") or ""
+            # 同花顺 time 为秒级时间戳
+            tstr = ""
+            if str(stamp).isdigit():
+                try:
+                    tstr = datetime.datetime.fromtimestamp(
+                        int(stamp), datetime.timezone(datetime.timedelta(hours=8))
+                    ).strftime("%Y-%m-%d %H:%M")
+                except Exception:
+                    tstr = ""
+            if title and (not tstr or tstr[:10] == day):
+                items.append({"t": title, "tm": tstr, "src": "同花顺"})
+    except Exception:
+        pass
+    # 新浪备用（同花顺为空或不足时补充）
+    if len(items) < 8:
+        try:
+            raw = json.loads(get_sina(SINA_NEWS))
+            feed = (raw.get("result") or {}).get("data", {}).get("feed", {}) or {}
+            for x in (feed.get("list") or []):
+                text = (x.get("rich_text") or "").strip()
+                tstr = (x.get("create_time") or "")[:16]
+                if text and tstr[:10] == day:
+                    items.append({"t": text[:120], "tm": tstr, "src": "新浪"})
+        except Exception:
+            pass
+    # 去重、限流
+    seen, uniq = set(), []
+    for x in items:
+        if x["t"] in seen:
+            continue
+        seen.add(x["t"])
+        uniq.append(x)
+    return uniq[:60]
+
+
+def match_news_to_themes(news, tiers):
+    """把新闻标题按题材关键词命中到涨停梯队，生成每个题材的当日催化候选。"""
+    # 题材词：取所有 primaryTheme，过滤过短/泛化词
+    skip = {"未标注", "其他", "首板", "其他概念"}
+    theme_words = {}
+    for tier_item in tiers:
+        for stock in tier_item.get("stocks", []):
+            tw = (stock.get("primaryTheme") or "").strip()
+            if tw and tw not in skip and len(tw) >= 2:
+                theme_words.setdefault(tw, {"names": set(), "hits": []})
+                theme_words[tw]["names"].add(stock.get("name", ""))
+    result = {}
+    for tw, info in theme_words.items():
+        for n in news:
+            title = n["t"]
+            # 命中：题材词完整出现，或去掉常见后缀后的词根出现
+            root = re.sub(r"(概念|板块|产业链|产业|题材)$", "", tw)
+            if (tw in title) or (len(root) >= 2 and root in title):
+                info["hits"].append({"t": title, "tm": n["tm"], "src": n["src"]})
+        if info["hits"]:
+            result[tw] = {
+                "names": sorted(info["names"]),
+                "hits": info["hits"][:4]
+            }
+    return result
 
 
 def eastmoney_pool(compact):
@@ -216,9 +344,10 @@ def sina_turnover():
     return total
 
 
-def sina_market_data(day, old_history):
+def sina_market_data(day, old_history, rows=None):
     """用新浪全市场数据生成涨跌分布、封板率、成交额与较昨日变化。"""
-    rows = sina_all_stocks()
+    if rows is None:
+        rows = sina_all_stocks()
     labels = ["涨停", "＞7%", "5～7%", "3～5%", "0～3%", "平盘",
               "0～-3%", "-3～-5%", "-5～-7%", "＜-7%", "跌停"]
     counter = dict((x, 0) for x in labels)
@@ -397,7 +526,9 @@ def build_day(day, old_history):
     compact = day.replace("-", "")
     em = eastmoney_pool(compact)
     ths = ths_pool(compact)
-    bars, seal_rate, turnover, turnover_delta = sina_market_data(day, old_history)
+    # 新浪全市场快照复用：市值映射 + 涨跌分布（避免重复拉取）
+    sina_rows = sina_all_stocks()
+    bars, seal_rate, turnover, turnover_delta = sina_market_data(day, old_history, sina_rows)
     indices = tencent_indices(day)
 
     groups = collections.defaultdict(list)
@@ -444,8 +575,48 @@ def build_day(day, old_history):
     limit_down = next((b["value"] for b in bars if b["label"] == "跌停"), 0)
     connected = sum(len(t["stocks"]) for t in tiers if t["level"] > 1)
 
+    # ── 主线五步法所需三项增量数据 ──
+    cap_map = cap_map_from_sina(sina_rows)
+    vets = veteran_pool(old_history, day)
+    news = fetch_news(day)
+    # 当日涨停票名单（含代码与题材），用于老龙异动与中军命中
+    today_codes = {}
+    for tier_item in tiers:
+        for stock in tier_item["stocks"]:
+            today_codes[stock["code"]] = stock
+    # 中军：当日涨停且总市值≥100亿
+    zhongjun = []
+    for code, stock in today_codes.items():
+        cap = cap_map.get(code)
+        if cap and cap["isZhongjun"]:
+            zhongjun.append({
+                "name": stock["name"], "code": code,
+                "cap": cap["total"], "theme": stock.get("primaryTheme", "")
+            })
+    zhongjun.sort(key=lambda x: -x["cap"])
+    # 老龙异动：历史≥3板老龙今日重新涨停
+    veteran_moves = []
+    vet_by_code = dict((v["code"], v) for v in vets)
+    for code, stock in today_codes.items():
+        if code in vet_by_code:
+            v = vet_by_code[code]
+            veteran_moves.append({
+                "name": v["name"], "code": code, "maxLv": v["maxLv"],
+                "lastSeen": v["lastSeen"], "theme": stock.get("primaryTheme", "")
+            })
+    news_by_theme = match_news_to_themes(news, tiers)
+    enrich = {
+        "zhongjun": zhongjun,
+        "veteranMoves": veteran_moves,
+        "veteranPool": vets[:20],
+        "news": news[:30],
+        "newsByTheme": news_by_theme,
+        "capCount": len(cap_map)
+    }
+
     sources = SOURCES
     return {
+        "enrich": enrich,
         "meta": {
             "date": day, "title": "涨停梯队",
             "weekday": "周" + "一二三四五六日"[datetime.date.fromisoformat(day).weekday()],
@@ -492,6 +663,7 @@ def write_data(history):
     for i, day in enumerate(history):
         parts.append("  {\n")
         parts.append("    meta: " + js(day["meta"]) + ",\n")
+        parts.append("    enrich: " + js(day.get("enrich", {})) + ",\n")
         parts.append("    stats: " + js(day["stats"]) + ",\n")
         parts.append("    market: " + js(day["market"]) + ",\n")
         parts.append("    promotion: " + js(day.get("promotion", [])) + ",\n")

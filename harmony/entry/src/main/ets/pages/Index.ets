@@ -6,9 +6,17 @@ import { ImmersiveTabBar } from '../components/ImmersiveTabBar';
 @Component
 struct Index {
   private controller: webview.WebviewController = new webview.WebviewController();
-  private static readonly CLOUD_URL =
-    'https://limit-up-ladder-32532.app.workbuddy.host/?sharecode=M77FH5XTIH&native=1&v=' + Date.now() + '#view=home';
-  private static readonly LOCAL_URL = 'resource://rawfile/index.html#view=home';
+  // 是否启用全 WebGL 液态玻璃版本（glass/）。保持 false：业务内容用标准版 DOM（梯队排版/K线/进攻退潮全保留）。
+  private static readonly USE_GLASS: boolean = false;
+  // 是否使用 H5 叠加的液态玻璃 dock。true=隐藏 App 原生底栏、WebView 占满，由标准版页内
+  // overlay-boot.js 在底部叠加透明 WebGL 玻璃 dock（业务 DOM 一行不改、页面高清）。
+  private static readonly USE_H5_DOCK: boolean = true;
+  private static readonly CLOUD_URL = Index.USE_GLASS
+    ? 'https://limit-up-ladder-32532.app.workbuddy.host/glass/index.html?sharecode=M77FH5XTIH&native=1&v=' + Date.now()
+    : 'https://limit-up-ladder-32532.app.workbuddy.host/?sharecode=M77FH5XTIH&native=1&v=' + Date.now() + '#view=home';
+  private static readonly LOCAL_URL = Index.USE_GLASS
+    ? 'resource://rawfile/glass/index.html'
+    : 'resource://rawfile/index.html#view=home';
 
   @State private reportUrl: string = Index.CLOUD_URL;
   @State private usingOffline: boolean = false;
@@ -30,9 +38,12 @@ struct Index {
     } catch (error) {
       console.warn(`[LimitUpLadder] status bar init failed: ${JSON.stringify(error)}`);
     }
-    this.navTimer = setInterval(() => {
-      this.syncTabFromWeb();
-    }, 400);
+    // H5 玻璃 dock / 玻璃版都由页面内自行处理视图切换，不需要原生底栏同步定时器
+    if (!Index.USE_H5_DOCK && !Index.USE_GLASS) {
+      this.navTimer = setInterval(() => {
+        this.syncTabFromWeb();
+      }, 400);
+    }
     // 超时兜底：8 秒内主文档未加载完成，降级到本地离线数据
     this.retryTimer = setTimeout(() => {
       if (!this.fallbackDone) {
@@ -65,6 +76,13 @@ struct Index {
     }
     this.usingOffline = true;
     this.reportUrl = Index.LOCAL_URL;
+    // 云端加载卡在 pending 时，仅改 src 绑定不会触发真正的导航，会留下白屏空窗。
+    // 用 loadUrl 主动导航，中止未完成的云端加载并强制切到内置离线页。
+    try {
+      this.controller.loadUrl(Index.LOCAL_URL);
+    } catch (error) {
+      console.error(`[LimitUpLadder] loadUrl offline failed: ${JSON.stringify(error)}`);
+    }
   }
 
   private syncTabFromWeb(): void {
@@ -73,7 +91,7 @@ struct Index {
         "(window.location.hash.match(/view=([^&]+)/)||[])[1] || ''"
       ).then((rawView: string) => {
         const view: string = rawView.replace(/^["']|["']$/g, '').trim();
-        const views: string[] = ['home', 'ladder', 'table', 'theme', 'archive'];
+        const views: string[] = ['home', 'ladder', 'table', 'theme', 'mainline', 'archive'];
         const idx: number = views.indexOf(view);
         if (idx >= 0 && idx !== this.selectedTab) {
           this.selectedTab = idx;
@@ -84,7 +102,7 @@ struct Index {
 
   private applyTabSwitch(index: number): void {
     try {
-      const views: string[] = ['home', 'ladder', 'table', 'theme', 'archive'];
+      const views: string[] = ['home', 'ladder', 'table', 'theme', 'mainline', 'archive'];
       const view = views[index] || 'ladder';
       this.controller.runJavaScript(
         "location.hash='#view=" + view + "';"
@@ -130,6 +148,7 @@ struct Index {
         })
           .width('100%')
           .layoutWeight(1)
+          .cacheMode(CacheMode.Online) // 不缓存子资源，确保玻璃dock脚本每次加载最新（否则改了不生效）
           .javaScriptAccess(true)
           .domStorageAccess(true)
           .fileAccess(true)
@@ -159,14 +178,17 @@ struct Index {
       }
       .width('100%')
       .height('100%')
-      .padding({ top: 0, bottom: 58 })
+      // H5 玻璃 dock / 玻璃版自绘底栏 → WebView 占满全屏；否则为原生底栏留 58px
+      .padding({ top: 0, bottom: (Index.USE_H5_DOCK || Index.USE_GLASS) ? 0 : 58 })
 
-      ImmersiveTabBar({
-        selectedIndex: $selectedTab,
-        onTabChange: (index: number) => {
-          this.switchTab(index);
-        }
-      })
+      if (!Index.USE_H5_DOCK && !Index.USE_GLASS) {
+        ImmersiveTabBar({
+          selectedIndex: $selectedTab,
+          onTabChange: (index: number) => {
+            this.switchTab(index);
+          }
+        })
+      }
     }
     .width('100%')
     .height('100%')
