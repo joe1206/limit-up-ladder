@@ -766,7 +766,17 @@
     .ebb-chip.dt .ebb-chg { color: #14523f; }
     .ebb-summary .theme-summary-item b { color: var(--green); }
     .ebb-chip .ebb-meta { font-style: normal; font-weight: 600; color: var(--ink-soft); font-size: 10px; }
-    .ebb-st-note { margin-top: 12px; font-size: 11px; color: var(--ink-soft); line-height: 1.6; }
+    .ebb-board {
+      font-style: normal;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1.2;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(20, 82, 63, 0.10);
+      color: #14523f;
+    }
+    .ebb-chip.dt .ebb-board { background: rgba(20, 82, 63, 0.16); }
 
     .theme-summary {
       display: flex;
@@ -2056,15 +2066,16 @@
         if (ebbData) {
           var ebbDate = ebbData.date || data.meta.date;
           var ebbThreshold = ebbData.threshold || 8;
-          var ebbActive = [], ebbSt = [], ebbDt = 0, ebbPrevN = 0;
+          var ebbActive = [], ebbDt = 0, ebbPrevN = 0;
           ebbData.stocks.forEach(function (s) {
+            if (s.st) return; // ST/退市风险股直接忽略，不展示也不计入统计
             var item = {
               name: s.name, code: s.code, chg: Number(s.chg) || 0,
               limitDown: !!s.limitDown, days: Number(s.days) || 0,
-              prev: s.prev || "", st: !!s.st,
+              prev: s.prev || "",
               theme: s.theme || "", primaryTheme: s.primaryTheme || "", industry: s.industry || ""
             };
-            if (item.st) ebbSt.push(item); else ebbActive.push(item);
+            ebbActive.push(item);
             if (item.limitDown) ebbDt++;
             if (item.prev) ebbPrevN++;
           });
@@ -2090,9 +2101,11 @@
               var meta = [];
               if (s.limitDown) meta.push(s.days > 1 ? s.days + "连跌停" : "跌停");
               if (s.prev) meta.push("前" + s.prev);
+              var boardTag = /^(300|301)/.test(s.code) ? '<i class="ebb-board">创</i>' :
+                (/^(688|689)/.test(s.code) ? '<i class="ebb-board">科创</i>' : "");
               return '<span class="ebb-chip' + (s.limitDown ? " dt" : "") + '" title="' +
                 escapeHtml((s.theme || s.industry || "") + (s.industry ? " · " + s.industry : "")) + '">' +
-                escapeHtml(s.name) + '<em class="ebb-chg">' + s.chg.toFixed(2) + '%</em>' +
+                escapeHtml(s.name) + boardTag + '<em class="ebb-chg">' + s.chg.toFixed(2) + '%</em>' +
                 (meta.length ? '<i class="ebb-meta">' + escapeHtml(meta.join(" ")) + '</i>' : '') +
                 '</span>';
             }).join("");
@@ -2107,18 +2120,13 @@
             '</article>';
           }).join("");
           var ebbSummary = '<div class="theme-summary ebb-summary">' +
-              '<span class="theme-summary-item">大跌≥' + ebbThreshold + '% <b>' + ebbData.total + '</b> 只</span>' +
+              '<span class="theme-summary-item">大跌≥' + ebbThreshold + '% <b>' + ebbActive.length + '</b> 只</span>' +
               '<span class="theme-summary-item">跌停 <b>' + ebbDt + '</b> 只</span>' +
               '<span class="theme-summary-item">退潮题材 <b>' + ebbGroups.length + '</b> 组</span>' +
               '<span class="theme-summary-item">前期涨停股 <b>' + ebbPrevN + '</b> 只</span>' +
-              '<span class="theme-summary-item">ST/退市风险 <b>' + ebbSt.length + '</b> 只（不计入题材）</span>' +
             '</div>';
           ebbHtml = ebbSummary +
-            (ebbCards ? '<div class="concept-grid">' + ebbCards + '</div>' : '<div class="empty">当日无大跌题材股。</div>') +
-            (ebbSt.length ? '<div class="ebb-st-note">ST/退市风险（不计入题材退潮）：' +
-              ebbSt.map(function (s) {
-                return escapeHtml(s.name) + ' ' + s.chg.toFixed(2) + '%' + (s.limitDown ? (s.days > 1 ? '（' + s.days + '连跌停）' : '（跌停）') : '');
-              }).join("、") + '</div>' : '');
+            (ebbCards ? '<div class="concept-grid">' + ebbCards + '</div>' : '<div class="empty">当日无大跌题材股。</div>');
         }
         if (!ebbData) {
             // —— 兜底：无当日 ebb 数据（历史旧归档）时沿用“近5日峰值→当日”的推导 ——
