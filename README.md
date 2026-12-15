@@ -2,7 +2,10 @@
 
 一个纯前端、可离线运行的 A 股涨停梯队复盘页面。项目数据全部保存在 `data.js` 中，复制到另一台电脑后仍能查看完整历史归档。
 
+**在线网页版（GitHub Pages）**：<https://joe1206.github.io/limit-up-ladder/>
+
 Gitee 仓库：<https://gitee.com/joesmith1206/limit-up-ladder>
+GitHub 仓库：<https://github.com/joe1206/limit-up-ladder>
 
 ## 功能
 
