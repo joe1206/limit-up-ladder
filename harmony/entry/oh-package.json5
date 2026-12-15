@@ -1,9 +1,0 @@
-{
-  "name": "entry",
-  "version": "1.0.0",
-  "description": "涨停天梯复盘报告入口模块",
-  "main": "",
-  "author": "joesmith",
-  "license": "MIT",
-  "dependencies": {}
-}
