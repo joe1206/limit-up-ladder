@@ -773,10 +773,9 @@
       line-height: 1.2;
       padding: 1px 4px;
       border-radius: 4px;
-      background: rgba(20, 82, 63, 0.10);
-      color: #14523f;
     }
-    .ebb-chip.dt .ebb-board { background: rgba(20, 82, 63, 0.16); }
+    .ebb-board.cy { background: #ffd54f; color: #5b3d00; }   /* 创业板：黄底 */
+    .ebb-board.kc { background: #d93025; color: #fff; }      /* 科创板：红底 */
 
     .theme-summary {
       display: flex;
@@ -2101,8 +2100,8 @@
               var meta = [];
               if (s.limitDown) meta.push(s.days > 1 ? s.days + "连跌停" : "跌停");
               if (s.prev) meta.push("前" + s.prev);
-              var boardTag = /^(300|301)/.test(s.code) ? '<i class="ebb-board">创</i>' :
-                (/^(688|689)/.test(s.code) ? '<i class="ebb-board">科创</i>' : "");
+              var boardTag = /^(300|301)/.test(s.code) ? '<i class="ebb-board cy">创</i>' :
+                (/^(688|689)/.test(s.code) ? '<i class="ebb-board kc">科创</i>' : "");
               return '<span class="ebb-chip' + (s.limitDown ? " dt" : "") + '" title="' +
                 escapeHtml((s.theme || s.industry || "") + (s.industry ? " · " + s.industry : "")) + '">' +
                 escapeHtml(s.name) + boardTag + '<em class="ebb-chg">' + s.chg.toFixed(2) + '%</em>' +
