@@ -747,6 +747,25 @@
       color: #1c6b5c;
       font-weight: 800;
     }
+    .ebb-chips { margin-top: 10px; }
+    .ebb-chip {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #f4fbf8;
+      border: 1px solid #d7ece5;
+      color: #1c4f45;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .ebb-chip.dt { background: #fdeeee; border-color: #f4cccc; color: #9b2c2c; }
+    .ebb-chip .ebb-chg { font-style: normal; font-weight: 800; color: #1c6b5c; }
+    .ebb-chip.dt .ebb-chg { color: #b42318; }
+    .ebb-chip .ebb-meta { font-style: normal; font-weight: 600; color: var(--ink-soft); font-size: 10px; }
+    .ebb-st-note { margin-top: 12px; font-size: 11px; color: var(--ink-soft); line-height: 1.6; }
 
     .theme-summary {
       display: flex;
@@ -1673,7 +1692,25 @@
           // 大消费：春兰股份=白色家电（空调主业营收+44.76%、Q3净利+42.14%，家电板块净流入超22亿），被"房地产"词误归地产基建。
           "春兰股份": "大消费",
           // 股权变更/治理重组：镇海股份（12/11董事会改组完成、新实控人接管治理+转向化工新材料）；法尔胜（重大资产出售重组预期+参股光纤，与12/7保壳重组同口径，独热首板）。
-          "镇海股份": "摘帽重组", "法尔胜": "摘帽重组"
+          "镇海股份": "摘帽重组", "法尔胜": "摘帽重组",
+          // —— 退潮榜归类（均为当日大跌/跌停股、当日无涨停，不影响进攻分组）——
+          // 华为链补跌：捷荣技术(消费电子词被打大消费吸走)、华映科技(福建国资词被打福建吸走)、华东重机(GPU芯片)归国产算力主线。
+          "捷荣技术": "国产算力", "华映科技": "国产算力", "华东重机": "国产算力",
+          // 大消费：会稽山（中高端黄酒，词表缺黄酒）、开润股份（箱包/服装出海被DeepSeek概念词误吸）、
+          // 迪阿股份（钻戒婚戒消费被珠宝词误归贵金属）、九阳股份（小家电主业被机器人投资词误归机器人）。
+          "会稽山": "大消费", "开润股份": "大消费", "迪阿股份": "大消费", "九阳股份": "大消费",
+          // 大农业：红太阳（农化/农药，被合成生物词误归医药）、百洋股份（鱼粉/水产加工）。
+          "红太阳": "大农业", "百洋股份": "大农业",
+          // 地产基建：金科股份/荣盛发展/福星股份（3只地产股全部跌停，行业名"房地产开"截断未命中词表）。
+          "金科股份": "地产基建", "荣盛发展": "地产基建", "福星股份": "地产基建",
+          // 电力储能：协鑫能科（热电+算电协同）、立新能源（风光绿电，被光伏词归能源）、博菲电气（电网/核电绝缘材料，与12/7同口径）。
+          "协鑫能科": "电力储能", "立新能源": "电力储能", "博菲电气": "电力储能",
+          // 量子科技/数字安全：航天信息（电子身份证/数字安全，电子身份证概念当日-3.66%领跌）。
+          "航天信息": "量子科技",
+          // 机器人：索辰科技（CAE工业软件+机器人设计软件/物理AI，商业航天词误归北斗）。
+          "索辰科技": "机器人",
+          // 智动力（消费电子精密件，-15.4%无板块催化，概念串被固态电池误吸）→ 其他概念（孤立补跌）。
+          "智动力": "其他概念"
         },
         "2026-12-14": {
           // 当日复盘（财联社收评/午报、同花顺12.14收盘、腾讯收评、金融界午间涨停快报交叉验证）：
@@ -1861,6 +1898,7 @@
         // ①当日消息面核对后的覆盖（最高优先级）
         var override = DRIVER_OVERRIDE[date] || {};
         if (override[stock.name]) {
+          if (override[stock.name] === "其他概念") return { name: "其他概念", note: "未归入当日主线的孤立个股" };
           var forced = GROUP_RULES.filter(function (r) { return r.name === override[stock.name]; })[0];
           if (forced) return forced;
         }
@@ -2009,84 +2047,161 @@
 
         var cards = groupList.map(function (group) { return conceptCard(group); }).join("");
 
-        // —— 退潮题材：基于最近若干交易日归档，识别由强转弱的题材组（纯数据推导，不写死）——
-        // 当前各组的强度（数量 / 最高板）
-        function strengthOf(dayData) {
-          var result = {};
-          buildGroups(dayData, null).forEach(function (group) {
-            result[group.name] = {
-              n: group.stocks.length,
-              max: maxLevel(group.levels),
-              levels: group.levels,
-              note: group.note
+        // —— 退潮题材（当日榜）：当日跌停 + 大跌≥8%名单（update_archive.py 写入 data.ebb）——
+        // 按个股前期涨停题材（theme/primaryTheme → GROUP_RULES / DRIVER_OVERRIDE）聚合；
+        // ST/退市风险股单独统计、不计入题材退潮；无 ebb 数据的旧归档走下方兜底推导。
+        var ebbData = data.ebb && data.ebb.stocks ? data.ebb : null;
+        var ebbHtml;
+        if (ebbData) {
+          var ebbDate = ebbData.date || data.meta.date;
+          var ebbThreshold = ebbData.threshold || 8;
+          var ebbActive = [], ebbSt = [], ebbDt = 0, ebbPrevN = 0;
+          ebbData.stocks.forEach(function (s) {
+            var item = {
+              name: s.name, code: s.code, chg: Number(s.chg) || 0,
+              limitDown: !!s.limitDown, days: Number(s.days) || 0,
+              prev: s.prev || "", st: !!s.st,
+              theme: s.theme || "", primaryTheme: s.primaryTheme || "", industry: s.industry || ""
             };
+            if (item.st) ebbSt.push(item); else ebbActive.push(item);
+            if (item.limitDown) ebbDt++;
+            if (item.prev) ebbPrevN++;
           });
-          return result;
+          var ebbMap = {};
+          ebbActive.forEach(function (s) {
+            var rule = groupOfStock(s, ebbDate);
+            var g = ebbMap[rule.name];
+            if (!g) {
+              g = ebbMap[rule.name] = { name: rule.name, stocks: [], limitDown: 0, maxPrevLv: 0 };
+              ebbMap[rule.name] = g;
+            }
+            g.stocks.push(s);
+            if (s.limitDown) g.limitDown++;
+            var lv = parseInt((s.prev || "").split("·").pop() || "0", 10) || 0;
+            if (lv > g.maxPrevLv) g.maxPrevLv = lv;
+          });
+          var ebbGroups = Object.keys(ebbMap).map(function (k) { return ebbMap[k]; }).sort(function (a, b) {
+            return (b.limitDown - a.limitDown) || (b.stocks.length - a.stocks.length) ||
+              (b.maxPrevLv - a.maxPrevLv) || (a.name === "其他概念" ? 1 : 0) - (b.name === "其他概念" ? 1 : 0);
+          });
+          var ebbCards = ebbGroups.map(function (g) {
+            var chips = g.stocks.map(function (s) {
+              var meta = [];
+              if (s.limitDown) meta.push(s.days > 1 ? s.days + "连跌停" : "跌停");
+              if (s.prev) meta.push("前" + s.prev);
+              return '<span class="ebb-chip' + (s.limitDown ? " dt" : "") + '" title="' +
+                escapeHtml((s.theme || s.industry || "") + (s.industry ? " · " + s.industry : "")) + '">' +
+                escapeHtml(s.name) + '<em class="ebb-chg">' + s.chg.toFixed(2) + '%</em>' +
+                (meta.length ? '<i class="ebb-meta">' + escapeHtml(meta.join(" ")) + '</i>' : '') +
+                '</span>';
+            }).join("");
+            return '<article class="concept-card ebb-card">' +
+              '<div class="concept-head">' +
+                '<div><div class="concept-name">' + escapeHtml(g.name) + '</div>' +
+                '<div class="concept-count">跌停 ' + g.limitDown + ' · 大跌≥' + ebbThreshold + '% ' + g.stocks.length + ' 只' +
+                  (g.maxPrevLv > 1 ? ' · 前期最高 ' + g.maxPrevLv + ' 板' : '') + '</div></div>' +
+                '<div class="concept-badges"><span class="chain-badge ebb-badge">退潮</span></div>' +
+              '</div>' +
+              '<div class="stock-chips ebb-chips">' + chips + '</div>' +
+            '</article>';
+          }).join("");
+          var ebbSummary = '<div class="theme-summary ebb-summary">' +
+              '<span class="theme-summary-item">大跌≥' + ebbThreshold + '% <b>' + ebbData.total + '</b> 只</span>' +
+              '<span class="theme-summary-item">跌停 <b>' + ebbDt + '</b> 只</span>' +
+              '<span class="theme-summary-item">退潮题材 <b>' + ebbGroups.length + '</b> 组</span>' +
+              '<span class="theme-summary-item">前期涨停股 <b>' + ebbPrevN + '</b> 只</span>' +
+              '<span class="theme-summary-item">ST/退市风险 <b>' + ebbSt.length + '</b> 只（不计入题材）</span>' +
+            '</div>';
+          ebbHtml = ebbSummary +
+            (ebbCards ? '<div class="concept-grid">' + ebbCards + '</div>' : '<div class="empty">当日无大跌题材股。</div>') +
+            (ebbSt.length ? '<div class="ebb-st-note">ST/退市风险（不计入题材退潮）：' +
+              ebbSt.map(function (s) {
+                return escapeHtml(s.name) + ' ' + s.chg.toFixed(2) + '%' + (s.limitDown ? (s.days > 1 ? '（' + s.days + '连跌停）' : '（跌停）') : '');
+              }).join("、") + '</div>' : '');
         }
-        var lookback = history.slice(-5); // 含当日最近 5 个交易日
-        var cur = strengthOf(data);
-        var peakN = {}, peakMax = {}; // 数量峰值、高度峰值分别取各自最大值
-        lookback.forEach(function (dayData) {
-          var s = strengthOf(dayData);
-          Object.keys(s).forEach(function (name) {
-            if (!peakN[name] || s[name].n > peakN[name].v) {
-              peakN[name] = { v: s[name].n, date: dayData.meta.date };
-            }
-            if (!peakMax[name] || s[name].max > peakMax[name].v) {
-              peakMax[name] = { v: s[name].max, date: dayData.meta.date };
-            }
-          });
-        });
-        // 退潮判定（以连板高度断层为主信号，避免涨停潮日基数干扰）：
-        // 峰值曾形成梯队(≥3板)或有一定体量(≥5只)，且当前高度断层≥2板 / 数量腰斩 / 已无涨停；
-        // 同时排除当日仍是梯队完整、中位梯队或高度未回落的强组。
-        var ebbList = Object.keys(peakN).map(function (name) {
-          var pn = peakN[name], pm = peakMax[name] || { v: 0, date: pn.date };
-          var c = cur[name] || { n: 0, max: 0, levels: {}, note: (GROUP_RULES.filter(function (r) { return r.name === name; })[0] || {}).note || "曾活跃题材" };
-          var dropRatio = pn.v ? (pn.v - c.n) / pn.v : 0;
-          var levelDrop = pm.v - c.max;
-          // 当日仍强：梯队完整 / 中位梯队 / 最高板未回落
-          var stillStrong = !!(c.levels[1] && c.levels[2] && c.levels[3]) ||
-                            !!(c.levels[2] && c.levels[3]) || c.max >= pm.v;
-          var hadBase = pm.v >= 3 || pn.v >= 5;
-          var weakened = levelDrop >= 2 || dropRatio >= 0.7 || c.n === 0;
-          var isEbbing = hadBase && weakened && !stillStrong;
-          return {
-            name: name, note: c.note, peakN: pn.v, peakMax: pm.v, peakDate: pn.date,
-            curN: c.n, curMax: c.max, dropRatio: dropRatio, levelDrop: levelDrop,
-            isEbbing: isEbbing
-          };
-        }).filter(function (x) {
-          if (!x.isEbbing) return false;
-          // 互斥：当日仍在进攻列表（有涨停、被归入当日主线）的题材不算退潮，避免进攻/退潮两边都占
-          if (groupList.some(function (g) { return g.name === x.name; })) return false;
-          return true;
-        }).sort(function (a, b) {
-          return (b.levelDrop - a.levelDrop) || (b.dropRatio - a.dropRatio) || (b.peakN - a.peakN);
-        });
-
-        var ebbCards = ebbList.map(function (item) {
-          var dropPct = Math.round(item.dropRatio * 100);
-          var ebbBadge = '<span class="chain-badge ebb-badge">退潮</span>';
-          // 当日仍有涨停的退潮题材：用完整卡片列出连板梯队与个股
-          var liveGroup = groupList.filter(function (g) { return g.name === item.name; })[0];
-          if (liveGroup) {
-            return conceptCard(liveGroup, ebbBadge);
+        if (!ebbData) {
+            // —— 兜底：无当日 ebb 数据（历史旧归档）时沿用“近5日峰值→当日”的推导 ——
+          // 当前各组的强度（数量 / 最高板）
+          function strengthOf(dayData) {
+            var result = {};
+            buildGroups(dayData, null).forEach(function (group) {
+              result[group.name] = {
+                n: group.stocks.length,
+                max: maxLevel(group.levels),
+                levels: group.levels,
+                note: group.note
+              };
+            });
+            return result;
           }
-          // 当日已无涨停：简略退潮卡
-          return '<article class="concept-card ebb-card">' +
-            '<div class="concept-head">' +
-              '<div><div class="concept-name">' + escapeHtml(item.name) + '</div>' +
-              '<div class="concept-count">峰值 ' + item.peakN + ' 只 / ' + item.peakMax + ' 板（' + escapeHtml(item.peakDate) + '）</div></div>' +
-              '<div class="concept-badges">' + ebbBadge + '</div>' +
-            '</div>' +
-            '<div class="ebb-track"><span class="ebb-from">峰值 ' + item.peakN + '只</span>' +
-              '<span class="ebb-arrow">→</span><span class="ebb-to">当日已无涨停</span>' +
-              (dropPct > 0 ? '<span class="ebb-drop">-' + dropPct + '%</span>' : '') + '</div>' +
-            '<div class="concept-note">' + escapeHtml(item.note || "前期活跃题材，资金热度回落") + '</div>' +
-          '</article>';
-        }).join("");
+          var lookback = history.slice(-5); // 含当日最近 5 个交易日
+          var cur = strengthOf(data);
+          var peakN = {}, peakMax = {}; // 数量峰值、高度峰值分别取各自最大值
+          lookback.forEach(function (dayData) {
+            var s = strengthOf(dayData);
+            Object.keys(s).forEach(function (name) {
+              if (!peakN[name] || s[name].n > peakN[name].v) {
+                peakN[name] = { v: s[name].n, date: dayData.meta.date };
+              }
+              if (!peakMax[name] || s[name].max > peakMax[name].v) {
+                peakMax[name] = { v: s[name].max, date: dayData.meta.date };
+              }
+            });
+          });
+          // 退潮判定（以连板高度断层为主信号，避免涨停潮日基数干扰）：
+          // 峰值曾形成梯队(≥3板)或有一定体量(≥5只)，且当前高度断层≥2板 / 数量腰斩 / 已无涨停；
+          // 同时排除当日仍是梯队完整、中位梯队或高度未回落的强组。
+          var ebbList = Object.keys(peakN).map(function (name) {
+            var pn = peakN[name], pm = peakMax[name] || { v: 0, date: pn.date };
+            var c = cur[name] || { n: 0, max: 0, levels: {}, note: (GROUP_RULES.filter(function (r) { return r.name === name; })[0] || {}).note || "曾活跃题材" };
+            var dropRatio = pn.v ? (pn.v - c.n) / pn.v : 0;
+            var levelDrop = pm.v - c.max;
+            // 当日仍强：梯队完整 / 中位梯队 / 最高板未回落
+            var stillStrong = !!(c.levels[1] && c.levels[2] && c.levels[3]) ||
+                              !!(c.levels[2] && c.levels[3]) || c.max >= pm.v;
+            var hadBase = pm.v >= 3 || pn.v >= 5;
+            var weakened = levelDrop >= 2 || dropRatio >= 0.7 || c.n === 0;
+            var isEbbing = hadBase && weakened && !stillStrong;
+            return {
+              name: name, note: c.note, peakN: pn.v, peakMax: pm.v, peakDate: pn.date,
+              curN: c.n, curMax: c.max, dropRatio: dropRatio, levelDrop: levelDrop,
+              isEbbing: isEbbing
+            };
+          }).filter(function (x) {
+            if (!x.isEbbing) return false;
+            // 互斥：当日仍在进攻列表（有涨停、被归入当日主线）的题材不算退潮，避免进攻/退潮两边都占
+            if (groupList.some(function (g) { return g.name === x.name; })) return false;
+            return true;
+          }).sort(function (a, b) {
+            return (b.levelDrop - a.levelDrop) || (b.dropRatio - a.dropRatio) || (b.peakN - a.peakN);
+          });
 
+          var ebbCards = ebbList.map(function (item) {
+            var dropPct = Math.round(item.dropRatio * 100);
+            var ebbBadge = '<span class="chain-badge ebb-badge">退潮</span>';
+            // 当日仍有涨停的退潮题材：用完整卡片列出连板梯队与个股
+            var liveGroup = groupList.filter(function (g) { return g.name === item.name; })[0];
+            if (liveGroup) {
+              return conceptCard(liveGroup, ebbBadge);
+            }
+            // 当日已无涨停：简略退潮卡
+            return '<article class="concept-card ebb-card">' +
+              '<div class="concept-head">' +
+                '<div><div class="concept-name">' + escapeHtml(item.name) + '</div>' +
+                '<div class="concept-count">峰值 ' + item.peakN + ' 只 / ' + item.peakMax + ' 板（' + escapeHtml(item.peakDate) + '）</div></div>' +
+                '<div class="concept-badges">' + ebbBadge + '</div>' +
+              '</div>' +
+              '<div class="ebb-track"><span class="ebb-from">峰值 ' + item.peakN + '只</span>' +
+                '<span class="ebb-arrow">→</span><span class="ebb-to">当日已无涨停</span>' +
+                (dropPct > 0 ? '<span class="ebb-drop">-' + dropPct + '%</span>' : '') + '</div>' +
+              '<div class="concept-note">' + escapeHtml(item.note || "前期活跃题材，资金热度回落") + '</div>' +
+            '</article>';
+          }).join("");
+
+          ebbHtml = ebbCards
+              ? '<div class="concept-grid">' + ebbCards + '</div>'
+              : '<div class="empty">近期暂无明显退潮题材。</div>';
+        }
         // 题材视图内切换按钮：进攻题材 / 退潮题材（点击切换，不同时展示）
         var tabHtml = '<div class="theme-tabs" role="group" aria-label="题材分类切换">' +
             '<button type="button" class="theme-tab' + (state.themeTab === "attack" ? " active" : "") + '" data-themetab="attack">进攻题材</button>' +
@@ -2098,9 +2213,6 @@
             '<span class="theme-summary-item">独苗概念 <b>' + singleCount + '</b></span>' +
           '</div>' +
           '<div class="concept-grid">' + cards + '</div>';
-        var ebbHtml = ebbCards
-            ? '<div class="concept-grid">' + ebbCards + '</div>'
-            : '<div class="empty">近期暂无明显退潮题材。</div>';
         return tabHtml + (state.themeTab === "ebb" ? ebbHtml : attackHtml);
       }
 

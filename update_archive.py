@@ -9,7 +9,8 @@
 数据源：
     东方财富涨停池：连板梯队与完整名单
     同花顺涨停池：当前炒作概念、板型、首封时间、N天M板
-    新浪财经：全市场涨跌分布、封板率、三市成交额（收盘准确值）
+    新浪财经：全市场涨跌分布、封板率、三市成交额（收盘准确值）；大跌≥8%名单
+    东方财富跌停池：当日跌停股、连续跌停天数、行业（退潮题材池）
     腾讯行情历史日K：指数点位、涨跌幅与迷你走势
     晋级率：由今/昨两日连板梯队推导
 """
@@ -34,6 +35,16 @@ EASTMONEY = (
     "?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt"
     "&Pageindex=0&pagesize=1000&sort=fbt%3Aasc&date={date}"
 )
+EASTMONEY_DT = (
+    "https://push2ex.eastmoney.com/getTopicDTPool"
+    "?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt"
+    "&Pageindex={page}&pagesize=50&sort=zdp%3Aasc&date={date}"
+)
+EM_PROFILE = (
+    "https://push2.eastmoney.com/api/qt/stock/get"
+    "?secid={secid}&fields=f57,f58,f127,f128,f129"
+)
+EBB_THRESHOLD = 8.0   # 当日大跌口径：跌幅 ≤ -8%（含跌停）
 THS_FIELDS = "199112,10,9001,330323,330324,330325,9002,330329,133971,133970,1968584,3475914,9003,9004"
 THS = (
     "https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool"
@@ -291,6 +302,142 @@ def ths_pool(compact):
         if len(info) < 100:
             break
     return out
+
+
+def eastmoney_dt_pool(compact):
+    """东财跌停池：代码/名称/跌幅/连续跌停天数/行业，分页拉取；失败返回空（由新浪快照兜底）。"""
+    out = []
+    seen = set()
+    total = None
+    for page in range(0, 8):
+        raw = None
+        for attempt in range(3):
+            try:
+                raw = get_json(EASTMONEY_DT.format(page=page, date=compact))
+                break
+            except Exception:
+                raw = None
+        if not raw:
+            break
+        data = raw.get("data") or {}
+        if total is None:
+            total = data.get("tc")
+        pool = data.get("pool") or []
+        if not pool:
+            break
+        for x in pool:
+            c = str(x.get("c") or "")
+            if c and c not in seen:
+                seen.add(c)
+                out.append(x)
+        if total is not None and len(out) >= int(total or 0):
+            break
+    return out
+
+
+def eastmoney_profile(code):
+    """个股行业+概念（东财 f127/f129），仅用于未曾在归档涨停的补跌股补全题材。"""
+    secid = ("1." if code.startswith("6") else "0.") + code
+    try:
+        data = (get_json(EM_PROFILE.format(secid=secid)) or {}).get("data") or {}
+    except Exception:
+        return {"industry": "", "concepts": []}
+    concepts = [x.strip() for x in str(data.get("f129") or "").split(",") if x.strip() and x.strip() != "-"]
+    return {"industry": str(data.get("f127") or ""), "concepts": concepts[:12]}
+
+
+def _is_st(name):
+    return "ST" in str(name or "").upper()
+
+
+def _guess_limit_down(code, chg):
+    """东财跌停池不可用时的兜底：按板块跌停幅度反推（主板10/创业科创20/北交所30）。"""
+    return chg <= -(_limit_pct(code) * 100) + 0.55
+
+
+def ebb_pool(day, sina_rows, old_history, em_dt=None):
+    """当日退潮池：跌幅 ≤ -8% 的个股（含跌停），标注前期涨停题材/连板高度/连续跌停天数。
+    数据源：东财跌停池（连续跌停天数+行业）+ 新浪全市场快照（跌幅+完整名单）；
+    东财失败时由新浪按跌停幅度识别兜底；前期题材取最近一次归档涨停时的 primaryTheme/theme。
+    """
+    compact = day.replace("-", "")
+    if em_dt is None:
+        em_dt = eastmoney_dt_pool(compact)
+    dt_map = {}
+    for x in em_dt or []:
+        if x.get("c"):
+            dt_map[str(x["c"])] = x
+    # 前期涨停档案：仅取 day 之前、按日期倒序，name -> 最近一次
+    lookup = {}
+    for old in sorted(old_history or [], key=lambda x: (x.get("meta") or {}).get("date", ""), reverse=True):
+        d = (old.get("meta") or {}).get("date", "")
+        if not d or d >= day:
+            continue
+        for tier_item in old.get("tiers") or []:
+            for s in tier_item.get("stocks") or []:
+                name = s.get("name")
+                if name and name not in lookup:
+                    lookup[name] = {
+                        "date": d,
+                        "lv": int(tier_item.get("level") or 1),
+                        "theme": s.get("theme") or "",
+                        "primaryTheme": s.get("primaryTheme") or "",
+                    }
+    decliners = []
+    for r in sina_rows or []:
+        try:
+            chg = float(r.get("changepercent") or 0)
+        except (TypeError, ValueError):
+            continue
+        if chg > -EBB_THRESHOLD:
+            continue
+        code = str(r.get("code") or "")
+        if not code:
+            continue
+        decliners.append({"code": code, "name": str(r.get("name") or ""), "chg": round(chg, 2)})
+
+    stocks = []
+    for r in sorted(decliners, key=lambda x: x["chg"]):
+        code, name, chg = r["code"], r["name"], r["chg"]
+        dti = dt_map.get(code)
+        is_dt = dti is not None or (not dt_map and _guess_limit_down(code, chg))
+        hist = lookup.get(name)
+        industry = str((dti or {}).get("hybk") or "")
+        theme = primary = ""
+        prev = prev_date = ""
+        if hist:
+            theme = hist["theme"] or hist["primaryTheme"]
+            primary = hist["primaryTheme"] or hist["theme"]
+            prev_date = hist["date"]
+            prev = "%s·%d板" % (hist["date"][5:], hist["lv"])
+        if (not theme or not industry) and not _is_st(name):
+            prof = eastmoney_profile(code)
+            if not industry:
+                industry = prof["industry"]
+            if not theme and prof["concepts"]:
+                theme = "+".join(prof["concepts"])
+                primary = prof["concepts"][0]
+        if not theme:
+            theme = industry or "未标注"
+        if not primary:
+            primary = theme
+        stocks.append({
+            "name": name, "code": code, "chg": chg,
+            "limitDown": 1 if is_dt else 0,
+            "days": int((dti or {}).get("days") or 0) if dti else 0,
+            "industry": industry,
+            "theme": theme, "primaryTheme": primary,
+            "prev": prev, "prevDate": prev_date,
+            "st": 1 if _is_st(name) else 0,
+        })
+    return {
+        "date": day,
+        "threshold": int(EBB_THRESHOLD),
+        "total": len(stocks),
+        "limitDown": sum(1 for x in stocks if x["limitDown"]),
+        "st": sum(1 for x in stocks if x["st"]),
+        "stocks": stocks,
+    }
 
 
 def _limit_pct(code):
@@ -605,6 +752,7 @@ def build_day(day, old_history):
                 "lastSeen": v["lastSeen"], "theme": stock.get("primaryTheme", "")
             })
     news_by_theme = match_news_to_themes(news, tiers)
+    ebb = ebb_pool(day, sina_rows, old_history)
     enrich = {
         "zhongjun": zhongjun,
         "veteranMoves": veteran_moves,
@@ -635,6 +783,7 @@ def build_day(day, old_history):
             "breadth": {"bars": bars, "up": up, "down": down}
         },
         "promotion": promotion,
+        "ebb": ebb,
         "tiers": tiers,
         "sources": sources
     }
@@ -667,6 +816,8 @@ def write_data(history):
         parts.append("    stats: " + js(day["stats"]) + ",\n")
         parts.append("    market: " + js(day["market"]) + ",\n")
         parts.append("    promotion: " + js(day.get("promotion", [])) + ",\n")
+        if day.get("ebb"):
+            parts.append("    ebb: " + js(day["ebb"]) + ",\n")
         parts.append("    tiers: [\n")
         for j, tier_item in enumerate(day["tiers"]):
             parts.append("      tier(%s, %s, %s, [\n" % (
