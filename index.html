@@ -2646,7 +2646,7 @@
         ma10Value.textContent = "—";
         ma20Value.textContent = "—";
         klineModal.hidden = false;
-        klineTitle.textContent = (stock.name || "标的") + " · K线走势";
+        klineTitle.textContent = (stock.name || "标的");
         klineMeta.textContent = "加载中…";
         var ctx = klineCanvas.getContext("2d");
         ctx.clearRect(0, 0, klineCanvas.width, klineCanvas.height);
