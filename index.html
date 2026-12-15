@@ -761,9 +761,15 @@
       font-weight: 700;
       white-space: nowrap;
     }
-    .ebb-chip.dt { background: #dff2ea; border-color: #a6d3c1; color: #14523f; }
-    .ebb-chip .ebb-chg { font-style: normal; font-weight: 800; color: #1c6b5c; }
-    .ebb-chip.dt .ebb-chg { color: #14523f; }
+    /* 按绝对跌幅分级：跌得越深绿越重；创业板/科创板跌15%+ 与主板跌停同属地板级 */
+    .ebb-chip.d1 { background: #f0faf6; border-color: #dcefe8; color: #2a6b5c; }
+    .ebb-chip.d2 { background: #e2f3ec; border-color: #bfe0d2; color: #175c4a; }
+    .ebb-chip.d3 { background: #d3eee2; border-color: #9fcdb8; color: #0f4836; }
+    .ebb-chip.dt { background: #d3eee2; border-color: #9fcdb8; color: #0f4836; } /* 跌停=地板级，与d3同深 */
+    .ebb-chip .ebb-chg { font-style: normal; font-weight: 800; color: inherit; }
+    .ebb-chip.d1 .ebb-chg { color: #2a6b5c; }
+    .ebb-chip.d2 .ebb-chg { color: #175c4a; }
+    .ebb-chip.d3 .ebb-chg, .ebb-chip.dt .ebb-chg { color: #0f4836; }
     .ebb-summary .theme-summary-item b { color: var(--green); }
     .ebb-chip .ebb-meta { font-style: normal; font-weight: 600; color: var(--ink-soft); font-size: 10px; }
     .ebb-board {
@@ -2104,7 +2110,10 @@
               if (s.prev) meta.push("前" + s.prev);
               var boardTag = /^(300|301)/.test(s.code) ? '<i class="ebb-board cy">创</i>' :
                 (/^(688|689)/.test(s.code) ? '<i class="ebb-board kc">科创</i>' : "");
-              return '<span class="ebb-chip' + (s.limitDown ? " dt" : "") + '" title="' +
+              // 按绝对跌幅分级着色：创业板/科创板跌15%+ 与主板跌停同为地板级深绿
+              var fall = Math.abs(s.chg || 0);
+              var depth = fall >= 15 ? " d3" : (fall >= 10 ? " d2" : " d1");
+              return '<span class="ebb-chip' + depth + (s.limitDown ? " dt" : "") + '" title="' +
                 escapeHtml((s.theme || s.industry || "") + (s.industry ? " · " + s.industry : "")) + '">' +
                 escapeHtml(s.name) + boardTag + '<em class="ebb-chg">' + s.chg.toFixed(2) + '%</em>' +
                 (meta.length ? '<i class="ebb-meta">' + escapeHtml(meta.join(" ")) + '</i>' : '') +
