@@ -542,6 +542,19 @@
       box-shadow: 0 28px 70px rgba(36, 27, 26, 0.24);
     }
 
+    .share-modal {
+      width: min(520px, 100%); margin: auto; max-height: calc(100vh - 40px);
+      overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      touch-action: pan-y; padding: 20px; border-radius: 20px;
+      border: 1px solid var(--line); background: var(--card);
+      box-shadow: 0 28px 70px rgba(36, 27, 26, .24);
+    }
+    .share-hint { margin: 14px 0; font-size: 13px; color: var(--ink-soft); text-align: center; }
+    .share-preview { margin: 12px 0; max-height: 62vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 12px; background: #eee; }
+    .share-preview img { display: block; width: 100%; height: auto; }
+    .share-actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+    .share-actions .btn { flex: 1; max-width: 200px; }
+
     .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .modal-title { font-size: 18px; font-weight: 800; letter-spacing: 0.04em; }
     .kline-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
@@ -1316,6 +1329,7 @@
         </div>
       </div>
       <div class="top-actions">
+        <button class="btn ghost" id="shareBtn" type="button" title="生成当前页面长图">分享</button>
         <button class="btn ghost" id="refreshBtn" type="button" title="重新拉取云端最新数据">↻ 刷新</button>
         <button class="btn primary" id="archiveBtn" type="button">归档</button>
       </div>
@@ -1360,6 +1374,21 @@
 
       <footer class="footer" id="footer"></footer>
     </main>
+  </div>
+
+  <div class="modal-mask" id="shareModal" hidden>
+    <div class="share-modal">
+      <div class="modal-head">
+        <div class="modal-title">分享图片</div>
+        <button class="modal-close" id="shareClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="share-hint" id="shareHint">正在生成长图…</div>
+      <div class="share-preview" id="sharePreview"><img id="shareImg" alt="当前页面长图"></div>
+      <div class="share-actions" id="shareActions" hidden>
+        <button class="btn primary" id="shareSave" type="button">保存图片</button>
+        <button class="btn ghost" id="shareCancel" type="button">关闭</button>
+      </div>
+    </div>
   </div>
 
   <div class="modal-mask" id="klineModal" hidden>
@@ -3337,6 +3366,75 @@
           window.location.reload();
         }
       });
+
+      // 分享：整页截图当前视图（首页/题材/梯队等各截各的完整内容）
+      (function () {
+        var shareBtn = document.getElementById("shareBtn");
+        var shareModal = document.getElementById("shareModal");
+        var shareHint = document.getElementById("shareHint");
+        var shareImg = document.getElementById("shareImg");
+        var shareActions = document.getElementById("shareActions");
+        var sharePreview = document.getElementById("sharePreview");
+        var lastDataUrl = "";
+        if (!shareBtn || !shareModal) return;
+        function close() { shareModal.hidden = true; }
+        document.getElementById("shareClose").addEventListener("click", close);
+        document.getElementById("shareCancel").addEventListener("click", close);
+        shareModal.addEventListener("click", function (e) { if (e.target === shareModal) close(); });
+        document.getElementById("shareSave").addEventListener("click", function () {
+          if (!lastDataUrl) return;
+          var a = document.createElement("a");
+          a.href = lastDataUrl;
+          a.download = "涨停天梯-" + (state.view || "首页") + "-" + (new Date().toISOString().slice(0, 10)) + ".png";
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        });
+        shareBtn.addEventListener("click", function () {
+          var btn = this;
+          if (btn.disabled) return;
+          if (!window.html2canvas) { alert("截图组件未加载，请刷新后重试"); return; }
+          btn.disabled = true; btn.textContent = "生成中…";
+          lastDataUrl = ""; shareImg.removeAttribute("src");
+          shareHint.textContent = "正在生成长图…"; shareActions.hidden = true;
+          sharePreview.hidden = true; shareModal.hidden = false;
+          var target = document.querySelector(".shell") || document.body;
+          // 整页：用容器完整高度，滚动置顶，避免只截一屏
+          var fullH = Math.max(document.documentElement.scrollHeight, target.scrollHeight);
+          var vw = document.documentElement.clientWidth;
+          window.scrollTo(0, 0);
+          window.html2canvas(target, {
+            backgroundColor: "#f7f3ec",
+            scale: 1,
+            width: vw,
+            height: fullH,
+            windowWidth: vw,
+            windowHeight: fullH,
+            scrollX: 0,
+            scrollY: 0,
+            ignoreElements: function (el) {
+              return el.id === "glassDockCanvas" || el.id === "glassDockHit" ||
+                el.id === "glassDockFrost" || el.id === "shareModal" ||
+                el.id === "refreshToast" || el.id === "klineModal" || el.id === "archiveModal";
+            },
+            logging: false,
+            useCORS: true
+          }).then(function (canvas) {
+            try {
+              lastDataUrl = canvas.toDataURL("image/png");
+              shareImg.src = lastDataUrl;
+              sharePreview.hidden = false;
+              var kb = Math.round(lastDataUrl.length * 0.75 / 1024);
+              shareHint.textContent = "长按图片保存到相册，或点下方按钮下载（约 " + kb + " KB）";
+              shareActions.hidden = false;
+            } catch (e) {
+              shareHint.textContent = "图片生成失败：" + (e && e.message ? e.message : "未知错误");
+            }
+            btn.disabled = false; btn.textContent = "分享";
+          }).catch(function (err) {
+            shareHint.textContent = "生成失败：" + (err && err.message ? err.message : "请重试");
+            btn.disabled = false; btn.textContent = "分享";
+          });
+        });
+      })();
 
       document.getElementById("archiveClose").addEventListener("click", closeArchiveModal);
       document.getElementById("archiveLatest").addEventListener("click", function () { openArchive("__latest__"); });
