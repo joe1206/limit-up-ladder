@@ -3383,10 +3383,20 @@
         shareModal.addEventListener("click", function (e) { if (e.target === shareModal) close(); });
         document.getElementById("shareSave").addEventListener("click", function () {
           if (!lastDataUrl) return;
+          var isNative = document.documentElement.dataset.native === "1";
+          if (isNative) {
+            // 鸿蒙 WebView 无下载回调，a.download 被拦截；引导长按图片保存
+            shareHint.innerHTML = "请<b>长按上方图片</b>，选择「保存到相册」";
+            shareHint.style.color = "var(--red)";
+            sharePreview.style.outline = "2px solid var(--red)";
+            setTimeout(function () { sharePreview.style.outline = ""; }, 3500);
+            return;
+          }
           var a = document.createElement("a");
           a.href = lastDataUrl;
           a.download = "涨停天梯-" + (state.view || "首页") + "-" + (new Date().toISOString().slice(0, 10)) + ".png";
           document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          shareHint.textContent = "已触发下载，若被浏览器拦截请允许下载";
         });
         shareBtn.addEventListener("click", function () {
           var btn = this;
@@ -3401,9 +3411,11 @@
           var fullH = Math.max(document.documentElement.scrollHeight, target.scrollHeight);
           var vw = document.documentElement.clientWidth;
           window.scrollTo(0, 0);
+          // 按设备像素比放大，避免高分屏手机截图模糊（上限 2 防止长图过大）
+          var snapScale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
           window.html2canvas(target, {
             backgroundColor: "#f7f3ec",
-            scale: 1,
+            scale: snapScale,
             width: vw,
             height: fullH,
             windowWidth: vw,
@@ -3423,7 +3435,11 @@
               shareImg.src = lastDataUrl;
               sharePreview.hidden = false;
               var kb = Math.round(lastDataUrl.length * 0.75 / 1024);
-              shareHint.textContent = "长按图片保存到相册，或点下方按钮下载（约 " + kb + " KB）";
+              var isNative = document.documentElement.dataset.native === "1";
+              shareHint.innerHTML = isNative
+                ? "长按图片保存到相册（约 " + kb + " KB）"
+                : "长按图片保存到相册，或点下方按钮下载（约 " + kb + " KB）";
+              shareHint.style.color = "";
               shareActions.hidden = false;
             } catch (e) {
               shareHint.textContent = "图片生成失败：" + (e && e.message ? e.message : "未知错误");
