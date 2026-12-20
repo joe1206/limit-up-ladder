@@ -3197,9 +3197,22 @@
         var vetHtml = rowsHtml(vetMoves,
           function (v) { return v.name; },
           function (v) { return "曾" + v.maxLv + "板 · " + (v.theme || "—"); });
-        var newsHtml = rowsHtml(news,
-          function (n) { return n.t.slice(0, 34) + (n.t.length > 34 ? "…" : ""); },
-          function (n) { return (n.tm || "").slice(11) + " " + n.src; });
+        // 当日消息催化：只展示命中主线/进攻题材的实质催化消息（newsByGroup），
+        // 不再展示全市场 30 条无关快讯。无命中则明确显示"当日无相关催化"。
+        var catRows = [], catSeen = {};
+        Object.keys(newsByGroup).forEach(function (g) {
+          (newsByGroup[g].hits || []).forEach(function (h) {
+            if (catSeen[h.t]) return;
+            catSeen[h.t] = true;
+            catRows.push({ g: g, t: h.t, tm: h.tm || "", src: h.src || "" });
+          });
+        });
+        var catHtml = catRows.slice(0, 10).map(function (x) {
+          return '<div class="ml-row"><span class="ml-row-name">[' + escapeHtml(x.g) + '] ' +
+            escapeHtml(x.t.slice(0, 30) + (x.t.length > 30 ? "…" : "")) + '</span>' +
+            '<span class="ml-row-meta">' + escapeHtml(x.tm.slice(11) + " " + x.src) + '</span></div>';
+        }).join("") || '<div class="ml-empty">当日无相关题材催化（快讯未见实质消息）</div>';
+        var newsHtml = catHtml;
 
         return '<div class="mainline-view">' +
           '<section class="ml-cycle">' +
@@ -3226,7 +3239,7 @@
             '<div class="ml-lists">' +
               '<div class="ml-list zj"><div class="ml-list-title">百亿中军 <span class="cnt">' + zhongjun.length + ' 只</span></div>' + zjHtml + '</div>' +
               '<div class="ml-list vet"><div class="ml-list-title">老龙异动 <span class="cnt">' + vetMoves.length + ' 只</span></div>' + vetHtml + '</div>' +
-              '<div class="ml-list news"><div class="ml-list-title">当日消息催化 <span class="cnt">' + news.length + ' 条</span></div>' + newsHtml + '</div>' +
+              '<div class="ml-list news"><div class="ml-list-title">当日题材催化 <span class="cnt">' + catRows.length + ' 条</span></div>' + newsHtml + '</div>' +
             '</div>' +
           '</section>' +
         '</div>';
